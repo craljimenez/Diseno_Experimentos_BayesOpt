@@ -1,0 +1,463 @@
+% ======================================================================
+%  Guía de la actividad: Optimización Bayesiana de helicópteros de papel
+%  (centrada en el notebook de Google Colab)
+%  Compilar: latexmk -xelatex guia_actividad.tex
+% ======================================================================
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=1.9cm,top=2.4cm]{geometry}
+\usepackage{fontspec}
+\usepackage[spanish,es-noshorthands,es-nodecimaldot]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage[table]{xcolor}
+\usepackage{bm}
+\usepackage{graphicx,tikz,booktabs,array,enumitem,tabularx,longtable,fancyhdr,titlesec,multicol}
+\usepackage{fontawesome5}
+\usepackage{needspace}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+\graphicspath{{../slides/fig/}}
+
+% Texto en Lato (sans humanista) y títulos en Alegreya (serif humanista, de trazo caligráfico)
+\setmainfont{Lato}
+\newfontfamily\titulos{Alegreya}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold,
+  ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]
+\let\institucional\titulos
+\newfontfamily\code[HyphenChar=None]{DejaVu Sans Mono}
+\setmonofont[HyphenChar=None,Scale=0.92]{DejaVu Sans Mono}
+
+\definecolor{udeaGreen}{HTML}{026937}
+\definecolor{udeaGreenMed}{HTML}{35944B}
+\definecolor{udeaTealMed}{HTML}{069A7E}
+\definecolor{udeaTealDark}{HTML}{0E7774}
+\definecolor{udeaTeal}{HTML}{3EBDAC}
+\definecolor{udeaRed}{HTML}{EF434D}
+\definecolor{udeaOrange}{HTML}{F9A12C}
+\definecolor{udeaPurple}{HTML}{532D87}
+\definecolor{udeaInk}{HTML}{16241D}
+\color{udeaInk}
+
+\titleformat{\section}{\titulos\Large\bfseries\color{udeaGreen}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\titulos\large\bfseries\color{udeaTealMed}}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{3pt}
+\setlist{itemsep=2pt,topsep=3pt,parsep=0pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{4pt}
+
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{0.6pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{udeaGreen}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\includegraphics[height=0.85cm]{logoUdeAIng.png}}
+\fancyhead[R]{\small\color{udeaGreen}{\titulos\bfseries\normalsize Taller de Optimización Bayesiana}\\ \mdseries\color{black!55} Actividad: helicópteros de papel}
+\fancyfoot[C]{\small\color{black!50}\thepage}
+\setlength{\headheight}{1.3cm}
+
+\newcommand{\caja}[2]{\begin{tikzpicture}\node[fill=#1!8,draw=#1,line width=0.8pt,rounded corners=3pt,inner sep=7pt,text width=\linewidth-16pt]{#2};\end{tikzpicture}}
+\newcommand{\fn}[1]{{\code\small\detokenize{#1}}}          % nombre de función o código
+\newcommand{\fnp}[1]{{\code\footnotesize\detokenize{#1}}}  % versión pequeña (la fuente de código no se divide con guiones)
+\newcommand{\fnd}[1]{\mbox{\code\fontsize{6.4}{7.6}\selectfont\detokenize{#1}}}  % para el diagrama
+\newcommand{\edita}{\textcolor{udeaOrange}{\faPencil*}}     % lo escriben / editan ustedes
+
+% Plantilla
+\newcommand{\helicoptero}[4]{%
+\begin{tikzpicture}[scale=#4, line cap=round,
+    corte/.style={black, line width=0.8pt},
+    pliegue/.style={udeaGreen, line width=0.8pt, dash pattern=on 3pt off 2pt},
+    cota/.style={udeaRed, line width=0.6pt, {Latex[length=1.6mm]}-{Latex[length=1.6mm]}},
+    lab/.style={font=\scriptsize\bfseries, text=udeaRed}]
+  \pgfmathsetmacro{\A}{#1}\pgfmathsetmacro{\B}{#2}\pgfmathsetmacro{\C}{#3}
+  \pgfmathsetmacro{\Wd}{2*\B}\pgfmathsetmacro{\Hn}{2}\pgfmathsetmacro{\H}{\A+\Hn+\C}
+  \fill[udeaTeal!12] (0,0) rectangle (\Wd,-\H);
+  \draw[corte] (0,0) rectangle (\Wd,-\H);
+  \draw[corte] (\B,0) -- (\B,-\A);
+  \draw[corte] (0,-\A-\Hn) -- (\B/2,-\A-\Hn);
+  \draw[corte] (\Wd-\B/2,-\A-\Hn) -- (\Wd,-\A-\Hn);
+  \draw[pliegue] (0,-\A) -- (\Wd,-\A);
+  \draw[pliegue] (\B/2,-\A-\Hn) -- (\B/2,-\H);
+  \draw[pliegue] (\Wd-\B/2,-\A-\Hn) -- (\Wd-\B/2,-\H);
+  \draw[pliegue] (\B/2,-\H+1.5) -- (\Wd-\B/2,-\H+1.5);
+  \node[font=\tiny,align=center] at (\B/2,-\A/2) {aspa A\\(adelante)};
+  \node[font=\tiny,align=center] at (1.5*\B,-\A/2) {aspa B\\(atrás)};
+  \node[font=\tiny] at (\B,-\A-\Hn/2) {cuello};
+  \node[font=\tiny] at (\B,-\A-\Hn-\C/2) {cuerpo};
+  \node[font=\tiny] at (\B,-\H+0.75) {clip};
+  \draw[cota] (-0.9,0) -- node[lab,left]{$a$} (-0.9,-\A);
+  \draw[cota] (0,0.9) -- node[lab,above]{$b$} (\B,0.9);
+  \draw[cota] (\Wd+0.9,-\A-\Hn) -- node[lab,right]{$c$} (\Wd+0.9,-\H);
+  \draw[cota] (\Wd+0.9,-\A) -- node[lab,right]{$h$} (\Wd+0.9,-\A-\Hn);
+\end{tikzpicture}}
+
+\begin{document}
+
+{\titulos\bfseries\fontsize{25}{29}\selectfont\color{udeaGreen} Optimización Bayesiana de helicópteros de papel}\\[2pt]
+{\large\color{black!60} Guía de la actividad en Google Colab \textbullet\ Taller de Procesos Gaussianos y Optimización Bayesiana}\\[2pt]
+{\small\color{black!60} Cristian Alfonso Jiménez Castaño, MSc \textbullet\ Hernán Felipe García Arias, PhD}
+
+\vspace{4pt}
+\caja{udeaGreen}{\textbf{Misión del equipo.} Encontrar el helicóptero de papel que \textbf{más tiempo vuela} desde 2.5\,m,
+construyendo \textbf{la menor cantidad posible} de helicópteros. Ustedes harán \emph{todo} el ciclo de la Optimización
+Bayesiana en el notebook \textbf{\texttt{taller\_helicopteros\_BO.ipynb}} de \textbf{Google Colab}: definirán su espacio de
+diseño, programarán su hipercubo latino, construirán y medirán, ajustarán un Proceso Gaussiano y dejarán que la
+\textbf{mejora esperada} les diga qué construir después.\\[3pt]
+\textbf{Reto avanzado:} además, que el helicóptero caiga cerca de la marca (deriva pequeña), con un GP multisalida.}
+
+\section{Antes de empezar: abrir el notebook en Colab}
+\begin{enumerate}
+  \item Entren a \href{https://colab.research.google.com}{\textbf{colab.research.google.com}} con una cuenta de Google. No hay que instalar nada.
+  \item \emph{Archivo $\rightarrow$ Subir notebook} y elijan \texttt{taller\_helicopteros\_BO.ipynb} (o ábranlo desde el enlace del taller).
+  \item \emph{Archivo $\rightarrow$ Guardar una copia en Drive}, para que los cambios queden en \textbf{su} cuenta.
+  \item Ejecuten las celdas \textbf{en orden} con \textbf{\texttt{Shift + Enter}}. Solo editen las celdas marcadas con el lápiz (\edita).
+  \item En la sección 0 dejen \fn{USAR_DRIVE = True}: Colab pedirá permiso para usar su Drive, y todos los archivos del equipo
+        (CSV, TXT y PDF) quedarán en \texttt{Mi unidad/taller\_helicopteros/}. Así no se pierde nada si la sesión se desconecta.
+  \item \textbf{Plantillas para imprimir:} cada vez que el notebook genera diseños (LHS, cada ronda, o los que ustedes escriban),
+        muestra una vista previa y \textbf{descarga el PDF} listo para imprimir al 100\,\%. Si el navegador pregunta, permitan las descargas de Colab.
+  \item \textbf{Si Colab se reinicia:} ejecuten de nuevo la sección 0 y la celda de apoyo, y recuperen su trabajo con \fn{exp = cargar()}.
+\end{enumerate}
+
+\section{Materiales y roles}
+\begin{multicols}{2}
+\textbf{Por equipo}
+\begin{itemize}
+  \item Un computador (o celular) con navegador.
+  \item Hojas carta, tijeras, regla y clips estándar.
+  \item Cronómetro (el del celular sirve).
+  \item Cinta métrica o flexómetro.
+  \item Esta guía (para la hoja de registro).
+\end{itemize}
+\columnbreak
+\textbf{Roles} (pueden rotar)
+\begin{itemize}
+  \item[\faCut] \textbf{Constructor/a}: corta y dobla con precisión.
+  \item[\faHandPaper] \textbf{Lanzador/a}: suelta desde 2.5\,m, sin impulso.
+  \item[\faStopwatch] \textbf{Cronometrista}: mide el tiempo de vuelo.
+  \item[\faRuler] \textbf{Registrador/a}: mide la deriva y lleva el notebook.
+\end{itemize}
+\end{multicols}
+
+\section{Recorrido del notebook, sección por sección}
+\renewcommand{\arraystretch}{1.08}
+{\small
+\begin{longtable}{@{}>{\leavevmode\bfseries\color{udeaGreen}}p{0.6cm} >{\raggedright\arraybackslash}p{6.6cm} >{\raggedright\arraybackslash}p{9.2cm}@{}}
+\toprule
+\normalfont\bfseries & \textbf{\edita\ Qué deciden o escriben} & \textbf{Qué obtienen (y qué funciones lo hacen)}\\
+\midrule
+\endhead
+0 & Nombre del equipo, \fnp{PRESUPUESTO}, y su \textbf{espacio de diseño}: \fnp{RANGOS} de $a$ y $c$ (y de $b$ si lo optimizan; si no, \fnp{B_FIJO}), y el alto del cuello \fnp{CUELLO}. &
+La celda de apoyo valida los rangos y que la plantilla quepa en una hoja carta. Si algo falta, lo dice. \\
+0.1 & Escribir diseños propios, por ejemplo prototipos: \fnp{imprimir_disenos([(a, c), ...])}. & El \textbf{PDF para imprimir} de esos diseños, con vista previa (no se agregan a sus experimentos). \\
+1 & \fnp{N0} y \fnp{SEMILLA}; programar \fnp{mi_hipercubo} (opción A) o usar \fnp{hipercubo_latino} (opción B); elegir \fnp{METODO}; el reto maximin. &
+La rejilla de franjas, la verificación de la regla, la construcción paso a paso, la comparación con 2000 hipercubos al azar, y la exportación a
+\textbf{CSV}, \textbf{TXT} (hoja de corte) y \textbf{PDF} (plantillas 1:1). \\
+2 & Construir, lanzar 3 veces y escribir una línea \fnp{registrar(...)} por helicóptero. &
+El CSV actualizado y la tabla del equipo (\fnp{mostrar}). \\
+3 & \fnp{KERNEL}, \fnp{ELL}, \fnp{SIGMA_F}, \fnp{SIGMA_N} y un \fnp{DISENO_NUEVO} para predecir. &
+Funciones del \textbf{prior}, los \textbf{8 pasos del cálculo} del GP con sus datos, funciones del \textbf{posterior}, la verosimilitud marginal,
+los hiperparámetros aprendidos y la comprobación contra scikit-learn. \\
+4 & \fnp{XI} (exploración/explotación) y \fnp{N_POR_RONDA}. &
+Los siguientes diseños, con mapas 2D y \textbf{cortes por variable} de la EI separada en explotación y exploración, más su hoja de corte y sus plantillas. \\
+5 & Registrar la ronda y ejecutar la celda del ciclo. &
+El GP se reajusta con todos los datos y propone la ronda siguiente. Se repite hasta agotar el presupuesto. \\
+6 & --- & La curva de progreso y el diseño recomendado (el mejor observado y el mejor según el GP). Se construye una copia para confirmar. \\
+7 & \fnp{DERIVA_MAX} (opcional). & GP multisalida (ICM) de tiempo y deriva, su correlación, y diseños que maximizan EI $\times$ P[factible]. \\
+8 & --- & Descarga del CSV con todos sus experimentos, para entregarlo y comparar resultados entre equipos. \\
+\bottomrule
+\end{longtable}}
+
+\section{Construcción y medición}
+{\small\raggedright
+\begin{minipage}[t]{0.485\linewidth}\raggedright
+\textbf{\color{udeaTealMed}Construcción}\\[2pt]
+\begin{minipage}[c]{0.40\linewidth}
+  \centering\helicoptero{9}{4.5}{8}{0.235}\\[1pt]
+  {\tiny — corte \ {\color{udeaGreen}- - pliegue}}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.57\linewidth}
+\begin{enumerate}[leftmargin=1.2em]
+  \item Plantilla impresa al 100\,\% (la regla mide 5\,cm) o dibujada con regla según la hoja de corte \texttt{.txt}.
+  \item Recorten el contorno y el corte central entre las aspas.
+  \item Dos cortes laterales de $b/2$ bajo el cuello.
+  \item Doblen los laterales del cuerpo hacia adentro.
+  \item Pie de 1.5\,cm hacia arriba, con el clip.
+  \item \textbf{Aspa A hacia adelante}, \textbf{aspa B hacia atrás}, a 90$^\circ$.
+\end{enumerate}
+\end{minipage}\\[4pt]
+{\footnotesize\color{black!65}
+$a$ = largo del aspa, $b$ = ancho del aspa, $c$ = largo del cuerpo, $h$ = alto del cuello.
+El cuello \textbf{no es variable de diseño}: cada equipo elige $h$ (\fnp{CUELLO}) y lo usa \textbf{igual en todos} sus helicópteros.
+La plantilla debe caber en una hoja carta: $2b \le 19.5$\,cm y $a + h + c \le 24.5$\,cm.}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\linewidth}\raggedright
+\textbf{\color{udeaTealMed}Medición: tiempo y deriva}\\[2pt]
+\begin{minipage}[c]{0.40\linewidth}
+\centering
+\begin{tikzpicture}[scale=0.74]
+  \fill[black!8] (-0.6,0) rectangle (3.0,-0.18);
+  \draw[line width=0.8pt] (-0.6,0) -- (3.0,0);
+  \draw[udeaInk, line width=0.6pt] (0,3.2) -- (0.35,3.2);
+  \node[font=\tiny, anchor=south] at (0.15,3.25) {\faHandPaper\ suelta};
+  \draw[dashed, black!50] (0,3.15) -- (0,0);
+  \draw[udeaRed, line width=1.2pt] (-0.12,-0.12) -- (0.12,0.12) (-0.12,0.12) -- (0.12,-0.12);
+  \node[font=\tiny, udeaRed, below] at (0,-0.2) {marca $\times$};
+  \draw[-{Latex[length=1.6mm]}, udeaTealMed, line width=0.9pt] (0.05,3.0) .. controls (0.5,2.0) and (1.8,1.4) .. (2.4,0.15);
+  \fill[udeaTeal] (2.4,0.08) circle (0.09);
+  \node[font=\tiny, below] at (2.4,-0.2) {cae aquí};
+  \draw[{Latex[length=1.6mm]}-{Latex[length=1.6mm]}, udeaGreen, line width=0.9pt] (0,0.5) -- node[above, font=\tiny\bfseries]{deriva $d$} (2.4,0.5);
+  \draw[{Latex[length=1.6mm]}-{Latex[length=1.6mm]}, black!60] (-0.4,0) -- node[left, font=\tiny]{2.5 m} (-0.4,3.2);
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.57\linewidth}
+\begin{enumerate}[leftmargin=1.2em]
+  \item Marquen una \textbf{$\times$} en el piso, justo debajo del punto de suelta.
+  \item Un lanzamiento de práctica para ver que gira.
+  \item \textbf{3 lanzamientos} desde 2.5\,m, aspas horizontales, \textbf{sin impulso}.
+  \item \textbf{Tiempo}: desde que se suelta hasta que toca el piso.
+  \item \textbf{Deriva}: distancia en línea recta de la $\times$ al clip.
+\end{enumerate}
+\end{minipage}\\[4pt]
+{\footnotesize\color{black!65}
+Si no gira o cae dando tumbos, regístrenlo igual (\fnp{notas="..."}): también es información.
+En el notebook (sección 2 o 5), una línea por helicóptero:}\\
+\fnp{registrar(exp, id, tiempos=[...], derivas=[...])}
+\end{minipage}}
+
+\vspace{8pt}
+\caja{udeaTealMed}{\textbf{En cada ronda, discutan en el equipo:} \\[2pt]
+(1) ¿Dónde creen que está el mejor diseño? Hagan una apuesta: $a=$ \underline{\hspace{1.3cm}}, $b=$ \underline{\hspace{1.3cm}}, $c=$ \underline{\hspace{1.3cm}} cm.\\[2pt]
+(2) En los cortes de la sección 4, ¿el diseño sugerido cayó donde domina la \textbf{explotación} o la \textbf{exploración}?\\[2pt]
+(3) ¿Qué variable tiene la longitud de escala más corta? ¿Qué significa para el tiempo de vuelo?}
+
+\section{Si algo falla en Colab}
+{\footnotesize
+\renewcommand{\arraystretch}{1.05}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5.4cm} X@{}}
+\toprule
+\textbf{Mensaje o situación} & \textbf{Qué hacer}\\
+\midrule
+\fnp{ConfiguracionIncompleta: Revisen la sección 0} & Completen lo que indica el mensaje (rangos, \fnp{B_FIJO}, \fnp{CUELLO}) y vuelvan a ejecutar la sección 0 y la celda de apoyo. \\
+\fnp{ConfiguracionIncompleta: Completen en esta celda} & Hay un valor \edita\ en \fnp{None} en esa celda (\fnp{N0}, \fnp{SEMILLA}, \fnp{METODO}\dots). \\
+\fnp{FaltanDatos} o ``Necesitan al menos 3 helicópteros'' & Registren más helicópteros en la sección 2 antes de ajustar el GP. \\
+\fnp{NameError: name '...' is not defined} & Se saltaron una celda: ejecútenlas en orden desde la sección 0 (\emph{Entorno de ejecución} $\rightarrow$ \emph{Ejecutar anteriores}). \\
+``Hay diseños sin medir'' & \fnp{proponer} no sugiere nada nuevo hasta que registren los diseños pendientes de la ronda. \\
+\textcolor{udeaRed}{\faTimesCircle} en \fnp{probar_mi_hipercubo} & Lean el mensaje: dice qué columna o franja falla. Revisen la permutación y la división entre $n$. \\
+Colab se desconectó o se reinició & Ejecuten la sección 0 y la celda de apoyo, y luego \fnp{exp = cargar()}. Con Drive no se pierde nada. \\
+No se descargó el PDF & Permitan las descargas de Colab en el navegador, o búsquenlo en el panel de archivos (izquierda) o en su Drive. \\
+\bottomrule
+\end{tabularx}}
+
+\section{Hoja de registro \hfill {\normalsize\mdseries Equipo: \underline{\hspace{3.5cm}}}}
+{\renewcommand{\arraystretch}{1.7}
+\small
+\begin{tabularx}{\linewidth}{|c|c|c|c|c|c|c|c|c|c|c|X|}
+  \hline
+  \rowcolor{udeaGreen!12}
+  \textbf{id} & \textbf{ronda} & $\bm a$ & $\bm b$ & $\bm c$ & $t_1$ & $t_2$ & $t_3$ & $d_1$ & $d_2$ & $d_3$ & \textbf{observaciones}\\[-6pt]
+  \rowcolor{udeaGreen!12}
+   & & cm & cm & cm & s & s & s & cm & cm & cm & \\
+  \hline
+   & & & & & & & & & & & \\ \hline
+   & & & & & & & & & & & \\ \hline
+   & & & & & & & & & & & \\ \hline
+   & & & & & & & & & & & \\ \hline
+   & & & & & & & & & & & \\ \hline
+   & & & & & & & & & & & \\ \hline
+   & & & & & & & & & & & \\ \hline
+   & & & & & & & & & & & \\ \hline
+   & & & & & & & & & & & \\ \hline
+   & & & & & & & & & & & \\ \hline
+   & & & & & & & & & & & \\ \hline
+   & & & & & & & & & & & \\ \hline
+\end{tabularx}}
+
+
+
+% =======================================================================
+\newpage
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+\section{Diagrama de la metodología}
+El diagrama muestra cómo se encadenan el \textbf{mundo físico} (izquierda), las \textbf{secciones y funciones del notebook}
+(centro) y los \textbf{archivos} que se generan (derecha). Las funciones marcadas con \edita\ las escriben o editan ustedes.
+El ciclo de la Optimización Bayesiana (secciones 2 a 5) se repite hasta agotar el presupuesto.
+
+\vspace{4pt}
+\begin{center}
+\begin{tikzpicture}[
+    font=\scriptsize,
+    sec/.style={rounded corners=3pt, draw=#1, line width=0.9pt, fill=#1!7, text width=7.6cm, inner sep=4pt, align=left},
+    fis/.style={rounded corners=3pt, draw=udeaOrange, line width=0.9pt, fill=udeaOrange!10, text width=3.1cm, inner sep=4pt, align=center},
+    arc/.style={rounded corners=2pt, draw=black!45, fill=black!4, text width=3.3cm, inner sep=3pt, align=left, font=\tiny},
+    tit/.style={font=\scriptsize\bfseries},
+    fl/.style={-{Latex[length=2.2mm]}, line width=0.9pt, udeaInk!70},
+    fla/.style={-{Latex[length=1.8mm]}, line width=0.6pt, black!45, dashed},
+    node distance=4mm]
+
+  % --- columna central: notebook del equipo -------------------------------------
+  \node[sec=udeaGreenMed] (s0) at (0,0) {\textbf{0 · Configuración} \edita\ \fnd{EQUIPO, PRESUPUESTO, RANGOS, B_FIJO, CUELLO}\\
+    \textbf{0.1} \edita\ \fnd{imprimir_disenos([...])} $\rightarrow$ PDF de prototipos\\
+    \fnd{_validar_rangos()} $\rightarrow$ \fnd{VARIABLES, D}};
+  \node[sec=udeaGreen, below=of s0] (s1) {\textbf{1 · Hipercubo latino} \edita\ \fnd{N0, SEMILLA, METODO}\\
+    \edita\ \fnd{mi_hipercubo(n,d,semilla)} \ o \ \fnd{hipercubo_latino(n,RANGOS,semilla)} $\rightarrow U$\\
+    \fnd{probar_mi_hipercubo} · \fnd{verificar_lhs} · \fnd{construir_paso_a_paso} · \fnd{graficar_lhs}\\
+    \fnd{comparar_con_azar} $\rightarrow$ reto maximin (\fnd{distancia_minima})\\
+    \fnd{redondear_en_franja} · \fnd{revisar_redondeo} · \fnd{nueva_tabla}\\
+    \fnd{guardar} · \fnd{exportar_txt} · \fnd{plantillas}};
+  \node[sec=udeaTealDark, below=of s1] (s2) {\textbf{2 · Registrar} \edita\ \fnd{registrar(exp, id, tiempos, derivas)}\\
+    \fnd{mostrar} · \fnd{pendientes} · \fnd{medidos} · \fnd{cargar}};
+  \node[sec=udeaTealMed, below=of s2] (s3) {\textbf{3 · Proceso Gaussiano} \edita\ \fnd{KERNEL, ELL, SIGMA_F, SIGMA_N}\\
+    \edita\ \fnd{kernel(XA, XB)} $\rightarrow$ prior: $\mathbf f = m + \mathbf L\mathbf z$ (\fnd{ver_prior})\\
+    8 pasos: $\mathbf K,\ \mathbf K_y,\ \mathbf L,\ \bm\alpha,\ \mathbf k_*,\ \mu^*,\ \sigma^{*2}$ (\fnd{explicar_calculos})\\
+    \fnd{posterior_gp} $\rightarrow$ \fnd{comparar_prior_posterior} · \fnd{graficar_superficies}\\
+    \fnd{log_verosimilitud} $\rightarrow$ \fnd{minimize} \ · \ \fnd{ajustar_gp} (scikit-learn) · \fnd{describir_gp}};
+  \node[sec=udeaPurple, below=of s3] (s4) {\textbf{4 · Decidir} \edita\ \fnd{XI, N_POR_RONDA}\\
+    \fnd{candidatos} $\rightarrow$ \fnd{mejora_esperada} $\rightarrow$ penalización local\\
+    \fnd{proponer(gp, exp, n, xi)} $\rightarrow$ \fnd{mapas} · \fnd{cortes_adquisicion}\\
+    nuevos diseños $\rightarrow$ \fnd{guardar} · \fnd{exportar_txt} · \fnd{plantillas}};
+  \node[sec=udeaPurple, below=of s4] (s5) {\textbf{5 · Repetir}: \fnd{registrar} $\rightarrow$ \fnd{ajustar_gp} $\rightarrow$ \fnd{ver_muestras} $\rightarrow$ \fnd{proponer}\\
+    opcional: \edita\ \fnd{agregar_disenos(exp, [...])} (diseños propios)\\
+    hasta \fnd{PRESUPUESTO} o EI $\approx 0$};
+  \node[sec=udeaGreen, below=of s5] (s6) {\textbf{6 · Recomendar}: \fnd{progreso} · mejor observado vs. mejor $\mu$ del GP};
+  \node[sec=udeaRed, below=of s6] (s7) {\textbf{7 · Reto (opcional)} \edita\ \fnd{DERIVA_MAX}\\
+    \fnd{ICM().fit} (tiempo y deriva) $\rightarrow$ \fnd{proponer_con_restriccion}: EI $\times$ P[factible]};
+  \node[sec=udeaGreenMed, below=of s7] (s8) {\textbf{8 · Entregar}: \fnd{guardar} · \fnd{descargar}};
+
+  % --- mundo físico (izquierda) -------------------------------------------------
+  \node[fis, left=7mm of s0] (p0) {\faHelicopter\ \textbf{Prototipos}\\ 1--2 de prueba para elegir rangos};
+  \node[fis, left=7mm of s2, yshift=4mm] (p2) {\faCut\ \textbf{Construir}\\ con la plantilla (PDF) o con regla (TXT)\\[2pt]\faStopwatch\ \faRuler\ \textbf{Lanzar} $\times 3$\\ tiempo y deriva};
+  \node[fis, left=7mm of s6] (p6) {\faCheckCircle\ \textbf{Confirmar}\\ copia del recomendado};
+
+  % --- archivos (derecha) -------------------------------------------------------
+  \node[arc, right=7mm of s1] (a1) {\faFile*\ \texttt{experimentos\_<eq>.csv}\\ \faFile*[regular]\ \texttt{disenos\_<eq>\_ronda\_k.txt}\\ \faFilePdf\ \texttt{plantillas\_<eq>\_ronda\_k.pdf}\\[1pt] en \texttt{Mi unidad/taller\_helicopteros/}};
+  \node[arc, right=7mm of s4] (a4) {\faFile*\ CSV con la ronda $k{+}1$\\ \faFile*[regular]\ TXT y \faFilePdf\ PDF de la ronda $k{+}1$};
+  \node[arc, right=7mm of s8] (a8) {\faFile*\ \texttt{experimentos\_<eq>.csv}\\ listo para entregar};
+
+  % --- flechas ------------------------------------------------------------------
+  \foreach \a/\b in {s0/s1, s1/s2, s2/s3, s3/s4, s4/s5, s5/s6, s6/s7, s7/s8} \draw[fl] (\a) -- (\b);
+  \draw[fla] (p0) -- (s0);
+  \draw[fla] (s1.east) -- (a1.west);
+  \draw[fla] (s4.east) -- (a4.west);
+  \draw[fla] (p2) -- (s2);
+  \draw[fla] (s6.west) -- (p6.east);
+  \draw[fla] (s8.east) -- (a8.west);
+  % ciclo BO
+  \draw[fl, udeaPurple, line width=1.4pt, rounded corners=6pt]
+     (s5.west) -- ++(-0.35,0) |- ($(p2.south)+(0,-0.25)$) -- (p2.south);
+  \node[font=\scriptsize\bfseries, text=udeaPurple, align=center] at ($(p2.south)+(0,-1.95)$) {ciclo de la\\ Optimización\\ Bayesiana\\ (ronda $k \rightarrow k{+}1$)};
+  \draw[fla] (a4.south) |- ($(s5.east)+(0.2,-0.35)$);
+\end{tikzpicture}
+\end{center}
+
+% =======================================================================
+\section{Referencia de funciones del notebook de los equipos}
+Las funciones de la \textbf{celda de apoyo} ya vienen hechas (pueden leerlas). Las de las secciones 1 a 7 están a la vista en sus celdas;
+las marcadas con \edita\ las escriben o editan ustedes. Las funciones cuyo nombre empieza con \fn{_} son internas.
+
+\subsection{Variables de configuración}
+{\footnotesize
+\renewcommand{\arraystretch}{1.05}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.9cm} p{1.1cm} >{\raggedright\arraybackslash}p{11.7cm}@{}}
+\toprule
+\textbf{Variable} & \textbf{Sección} & \textbf{Significado}\\
+\midrule
+\endhead
+\fnp{EQUIPO} & 0 & Nombre del equipo (sin espacios). Da nombre a todos los archivos. \\
+\fnp{PRESUPUESTO} & 0 & Máximo de helicópteros que construirá el equipo; \fnp{proponer} no sugiere más. \\
+\fnp{USAR_DRIVE} & 0 & En Colab, monta Google Drive y trabaja en \texttt{Mi unidad/taller\_helicopteros/}. \\
+\fnp{RANGOS} & 0 & Diccionario \fnp{{"a_cm": (mín, máx), "c_cm": (mín, máx)}}; con \fnp{"b_cm"} el ancho también se optimiza. \\
+\fnp{B_FIJO} & 0 & Ancho del aspa (cm) cuando \fnp{"b_cm"} no está en \fnp{RANGOS}. \\
+\fnp{CUELLO} & 0 & Alto del cuello $h$ (cm). Es constante: el mismo en todos los helicópteros del equipo (se guarda en el CSV). \\
+\fnp{N0}, \fnp{SEMILLA} & 1 & Tamaño del diseño inicial (= franjas por eje) y semilla del generador aleatorio. \\
+\fnp{METODO} & 1 & \fnp{"propio"} (usa \fnp{mi_hipercubo}) o \fnp{"biblioteca"} (usa \fnp{hipercubo_latino}). \\
+\fnp{KERNEL} & 3 & \fnp{"rbf"}, \fnp{"matern52"}, \fnp{"matern32"} o \fnp{"matern12"}. También lo usa \fnp{ajustar_gp}. \\
+\fnp{ELL}, \fnp{SIGMA_F}, \fnp{SIGMA_N} & 3 & Longitudes de escala por variable (cm), amplitud (s) y ruido de medición (s) del GP hecho a mano. \\
+\fnp{DESCARGAR_AUTOMATICO} & 0 & En Colab, descarga cada PDF de plantillas apenas se genera (por defecto \fnp{True}). \\
+\fnp{DISENO_NUEVO} & 3 & Diseño $\mathbf x^*$ para seguir los 8 pasos de la predicción. \\
+\fnp{XI}, \fnp{N_POR_RONDA} & 4 & Margen $\xi$ de la EI (más grande: más exploración) y helicópteros por ronda. \\
+\fnp{DERIVA_MAX} & 7 & Restricción de deriva (cm) del reto avanzado. \\
+\bottomrule
+\end{longtable}}
+
+\subsection{Funciones}
+{\footnotesize
+\renewcommand{\arraystretch}{1.03}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{6.1cm} p{0.7cm} >{\raggedright\arraybackslash}p{9.9cm}@{}}
+\toprule
+\textbf{Función} & \textbf{Sec.} & \textbf{Qué hace} $\rightarrow$ \textbf{qué devuelve}\\
+\midrule
+\endhead
+\multicolumn{3}{@{}l}{\color{udeaGreen}\bfseries Diseño de experimentos}\\
+\edita\ \fnp{mi_hipercubo(n, d, semilla)} & 1 & \textbf{La escriben ustedes.} Hipercubo latino en $[0,1)^d$: por cada columna, una permutación de franjas más una posición aleatoria, dividido entre $n$ $\rightarrow$ matriz $n\times d$. \\
+\fnp{hipercubo_latino(n, rangos, semilla)} & 1 & Hipercubo latino con \fnp{scipy.stats.qmc} en sus rangos $\rightarrow$ (tabla en cm, matriz $U$). \\
+\fnp{probar_mi_hipercubo(funcion)} & 1 & Prueba \fnp{mi_hipercubo} con varios tamaños y semillas y explica el error si lo hay $\rightarrow$ \fnp{True}/\fnp{False}. \\
+\fnp{dibujar_rejilla(n)} & 1 & Dibuja las $n\times n$ celdas e imprime los centímetros de cada franja. \\
+\fnp{verificar_lhs(U)} & 1 & Revisa que cada franja de cada variable tenga exactamente un punto e imprime $d_{\min}$. \\
+\fnp{construir_paso_a_paso(U)} & 1 & Dibuja el hipercubo un helicóptero a la vez, en cada proyección. \\
+\fnp{graficar_lhs(U)} & 1 & Dibuja el hipercubo terminado en todas las proyecciones. \\
+\fnp{distancia_minima(U)} & 1 & Menor distancia entre dos puntos (en $[0,1]$) $\rightarrow$ número. Es el criterio maximin. \\
+\fnp{comparar_con_azar(U)} & 1 & Histograma de $d_{\min}$ de 2000 hipercubos al azar frente al suyo. \\
+\fnp{redondear_en_franja(X)} & 1 & Redondea a 0.5\,cm sin salir de la franja de cada punto $\rightarrow$ matriz en cm. \\
+\fnp{revisar_redondeo(X)} & 1 & Avisa si el redondeo rompió el hipercubo o repitió diseños. \\
+\fnp{graficar_disenos(X)} & 1 & Los diseños iniciales en centímetros (con $b$ como color si es variable). \\
+\multicolumn{3}{@{}l}{\color{udeaGreen}\bfseries Datos y archivos}\\
+\fnp{nueva_tabla(X, ronda, origen, exp)} & 1, 4 & Crea las filas de nuevos diseños (\fnp{"LHS"} o \fnp{"BO"}) $\rightarrow$ \fnp{DataFrame}. \\
+\fnp{guardar(exp)} / \fnp{cargar(ruta)} & todas & Guarda o lee \texttt{experimentos\_<equipo>.csv}. \\
+\fnp{exportar_txt(exp, ronda)} & 1, 4 & Hoja de corte en texto: id, $a$, $b$, $c$, el cuello $h$ y las medidas de la tira de papel. \\
+\fnp{plantillas(exp, ronda)} & 1, 4 & PDF con las plantillas de una ronda a escala 1:1 (hoja carta, regla de 5\,cm de verificación); vista previa en el notebook y descarga automática. \\
+\edita\ \fnp{imprimir_disenos(disenos, nombre)} & 0.1 & PDF para imprimir de los diseños que escriban, como \fnp{(a, c)}, \fnp{(a, b, c)} o diccionario. No los agrega a sus experimentos. \\
+\edita\ \fnp{agregar_disenos(exp, disenos)} & 5 & Agrega diseños propios como una ronda nueva (origen \fnp{"manual"}), con su hoja de corte y su PDF $\rightarrow$ \fnp{exp}. \\
+\fnp{descargar(ruta)} / \fnp{descargar_ronda(k)} & 1, 5, 8 & En Colab, baja los archivos al computador. \\
+\fnp{subir_csv()} & 1 & En Colab, sube un CSV guardado antes $\rightarrow$ \fnp{exp}. \\
+\edita\ \fnp{registrar(exp, id, tiempos, derivas, notas)} & 2, 5 & Guarda los 3 tiempos y las 3 derivas de un helicóptero, los promedia y actualiza el CSV. \\
+\fnp{mostrar(exp)} & 2, 5 & Tabla del equipo con el mejor diseño marcado con \faStar. \\
+\fnp{pendientes(exp)} / \fnp{medidos(exp)} & --- & Filas sin medir / ya medidas. \\
+\multicolumn{3}{@{}l}{\color{udeaGreen}\bfseries Proceso Gaussiano}\\
+\edita\ \fnp{kernel(XA, XB, tipo, ell, sigma_f)} & 3 & Matriz de covarianza entre dos conjuntos de diseños (en cm) con el kernel elegido. \\
+\fnp{graficar_kernels()} & 3 & Compara los cuatro kernels y resalta el elegido. \\
+\fnp{definir_corte(exp, variable)} & 3 & Corte 1D: varía una variable y fija las demás en el mejor diseño. \\
+\fnp{ver_prior(corte, F, m, K)} & 3 & Matriz $\mathbf K$ del corte y funciones muestreadas del prior. \\
+\fnp{rejilla_2d(exp)} / \fnp{graficar_superficies(...)} & 3 & Rejilla en $(a, c)$ y superficies (prior, posterior, $\mu$, $\sigma$). \\
+\fnp{explicar_calculos(...)} & 3 & Imprime y grafica los 8 pasos: $\mathbf K$, $\mathbf K_y$, $\mathbf L$, $\bm\alpha$, $\mathbf k_*$, $\mu^*$, $\sigma^{*2}$ y los pesos de cada helicóptero. \\
+\fnp{posterior_gp(X, y, X_nuevos, m)} & 3 & Media y covarianza del posterior con las fórmulas del GP $\rightarrow$ (\fnp{media}, \fnp{cov}). \\
+\fnp{comparar_prior_posterior(...)} & 3 & Prior y posterior lado a lado, con las mismas $\mathbf z$. \\
+\fnp{log_verosimilitud(X, y, m, ell, sf, sn)} & 3 & $\log p(\mathbf y)$ separado en ajuste y complejidad $\rightarrow$ (total, ajuste, complejidad). \\
+\fnp{ajustar_gp(exp)} & 3, 5 & GP de scikit-learn con el \fnp{KERNEL} elegido, con hiperparámetros aprendidos $\rightarrow$ \fnp{gp} (o \fnp{None} si hay menos de 3 datos). \\
+\fnp{describir_gp(gp)} & 3, 5 & Hiperparámetros aprendidos en cm y segundos. \\
+\fnp{ver_muestras(gp, exp)} & 5 & Funciones del posterior en un corte, en cada ronda. \\
+\multicolumn{3}{@{}l}{\color{udeaGreen}\bfseries Optimización Bayesiana}\\
+\fnp{candidatos(exp)} & 4 & Todos los diseños construibles (cada 0.5\,cm) que aún no han probado. \\
+\fnp{mejora_esperada(mu, sd, mejor, xi)} & 4 & $\mathrm{EI} = (\mu-t^+-\xi)\Phi(z) + \sigma\phi(z)$ $\rightarrow$ vector. \\
+\fnp{proponer(gp, exp, n, xi, simulacro)} & 4, 5 & Elige los $n$ mejores diseños por EI con penalización local, los agrega al CSV y genera TXT, PDF, mapas y cortes. Con \fnp{simulacro=True}, no guarda nada. \\
+\fnp{mapas(paneles, exp, siguientes)} & 4 & Mapas 2D de $\mu$, $2\sigma$ y la adquisición con los diseños elegidos. \\
+\fnp{cortes_adquisicion(gp, exp, X, mejor, xi)} & 4 & Por cada diseño elegido: cortes por variable de $\mu\pm2\sigma$ y de la EI separada en explotación y exploración. \\
+\fnp{progreso(exp)} & 6 & Curva del ``mejor tiempo hasta ahora'' (LHS frente a BO). \\
+\multicolumn{3}{@{}l}{\color{udeaGreen}\bfseries Reto avanzado: GP multisalida}\\
+\fnp{ICM().fit(X, tiempos, derivas)} & 7 & GP multisalida con corregionalización intrínseca: aprende $\mathbf B$ (relación tiempo--deriva). \\
+\fnp{ICM.predict(X, salida)} / \fnp{.correlacion()} & 7 & Media y desviación de la salida 0 (tiempo) o 1 (deriva) / correlación aprendida. \\
+\fnp{proponer_con_restriccion(exp, deriva_max, n)} & 7 & Como \fnp{proponer}, pero con EI $\times$ P[deriva $\le$ \fnp{DERIVA_MAX}] y el mapa de la deriva predicha. \\
+\multicolumn{3}{@{}l}{\color{udeaGreen}\bfseries Validación y mensajes}\\
+\fnp{completar(**valores)} & 1 & Detiene la celda con un aviso si falta completar algún valor marcado con \edita. \\
+\fnp{requiere_datos(exp, minimo)} & 3 & Detiene la celda si aún no hay suficientes helicópteros medidos. \\
+\bottomrule
+\end{longtable}}
+
+\needspace{7cm}
+\section{Formato del CSV y archivos generados}
+\texttt{experimentos\_<equipo>.csv} tiene una fila por helicóptero y se abre en Excel o Google Sheets:
+
+{\small
+\renewcommand{\arraystretch}{1.05}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\textbf{Columna} & \textbf{Contenido}\\
+\midrule
+\fnp{id}, \fnp{ronda}, \fnp{origen} & Número del diseño, ronda (0 = LHS) y \fnp{"LHS"} o \fnp{"BO"}. \\
+\fnp{a_cm}, \fnp{b_cm}, \fnp{c_cm} & Dimensiones del helicóptero (cm). \\
+\fnp{cuello_cm} & Alto del cuello $h$ (cm), igual en todas las filas del equipo. \\
+\fnp{t1}, \fnp{t2}, \fnp{t3} / \fnp{tiempo_s} & Los tres tiempos (s) y su promedio, que es lo que modela el GP. \\
+\fnp{d1}, \fnp{d2}, \fnp{d3} / \fnp{deriva_cm} & Las tres derivas (cm) y su promedio. \\
+\fnp{notas} & Observaciones (``no giró'', ``cayó de lado''\dots). \\
+\bottomrule
+\end{tabularx}}
+
+\vspace{4pt}
+Además, por cada ronda $k$ se generan la hoja de corte \texttt{disenos\_<equipo>\_ronda\_k.txt} y las plantillas a escala 1:1 \texttt{plantillas\_<equipo>\_ronda\_k.pdf}.
+
+\end{document}

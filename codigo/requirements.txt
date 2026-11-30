@@ -1,0 +1,7 @@
+# Para regenerar figuras y notebooks en local (los participantes usan Google Colab y no instalan nada).
+numpy>=1.24
+scipy>=1.10
+matplotlib>=3.7
+pandas>=2.0
+scikit-learn>=1.3
+nbformat>=5.9

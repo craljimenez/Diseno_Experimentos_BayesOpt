@@ -1,0 +1,1248 @@
+% ======================================================================
+%  Taller: Optimización Bayesiana con Procesos Gaussianos
+%  — Diseño de experimentos, GPs, GPs multisalida y una actividad
+%    práctica con helicópteros de papel —
+%
+%  Tema propio inspirado en el Manual de identidad institucional de la
+%  Universidad de Antioquia (v.8): paleta y logosímbolo horizontal.
+%  Tipografías: Lato (texto) y Alegreya (títulos).
+%
+%  Compilar:  latexmk -xelatex taller_bo.tex   (o xelatex dos veces)
+%  Figuras:   cd ../codigo && python3 make_figures.py
+%
+%  Las "animaciones" son overlays (un cuadro por diapositiva): funcionan
+%  en cualquier visor de PDF. Avance con flecha derecha / clic.
+% ======================================================================
+\documentclass[11pt,aspectratio=169]{beamer}
+\usetheme{default}
+
+\usepackage{fontspec}
+\usepackage[spanish,es-noshorthands,es-nodecimaldot]{babel}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,shapes.geometric,decorations.pathreplacing}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{fontawesome5}
+\usepackage{pgffor}
+
+\graphicspath{{fig/}}
+\tikzset{dot/.style={circle, fill=udeaGreen, inner sep=0pt, minimum size=#1}}
+
+% ---------------------------------------------------------------------
+% Tipografía
+% ---------------------------------------------------------------------
+% Texto en Lato (sans humanista) y títulos en Alegreya (serif humanista, de trazo caligráfico)
+\setmainfont{Lato}
+\setsansfont{Lato}
+\newfontfamily\titulos{Alegreya}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold,
+  ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]
+\let\institucional\titulos
+\newfontfamily\code{DejaVu Sans Mono}
+\usefonttheme{professionalfonts}
+
+% ---------------------------------------------------------------------
+% Paleta institucional (Manual de identidad UdeA, p.22-23)
+% ---------------------------------------------------------------------
+\definecolor{udeaGreen}{HTML}{026937}
+\definecolor{udeaGreenMed}{HTML}{35944B}
+\definecolor{udeaGreenLight}{HTML}{43B649}
+\definecolor{udeaLime}{HTML}{8DC63F}
+\definecolor{udeaTeal}{HTML}{3EBDAC}
+\definecolor{udeaTealMed}{HTML}{069A7E}
+\definecolor{udeaTealDark}{HTML}{0E7774}
+\definecolor{udeaRed}{HTML}{EF434D}
+\definecolor{udeaOrange}{HTML}{F9A12C}
+\definecolor{udeaPurple}{HTML}{532D87}
+\definecolor{udeaInk}{HTML}{16241D}
+
+% ---------------------------------------------------------------------
+% Beamer: colores y plantillas
+% ---------------------------------------------------------------------
+\setbeamercolor{normal text}{fg=udeaInk,bg=white}
+\setbeamercolor{structure}{fg=udeaGreen}
+\setbeamercolor{frametitle}{bg=udeaGreen,fg=white}
+\setbeamercolor{framesubtitle}{fg=white!85!black}
+\setbeamercolor{alerted text}{fg=udeaRed}
+\setbeamercolor{itemize item}{fg=udeaGreenMed}
+\setbeamercolor{itemize subitem}{fg=udeaTealDark}
+\setbeamercolor{block title}{bg=udeaTealMed,fg=white}
+\setbeamercolor{block body}{bg=udeaTealMed!8,fg=udeaInk}
+\setbeamercolor{block title alerted}{bg=udeaRed,fg=white}
+\setbeamercolor{block body alerted}{bg=udeaRed!7,fg=udeaInk}
+\setbeamercolor{block title example}{bg=udeaGreen,fg=white}
+\setbeamercolor{block body example}{bg=udeaGreen!7,fg=udeaInk}
+\setbeamercolor{footline}{fg=black!45}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}{\color{udeaGreenMed}\textbf{--}}
+\setbeamertemplate{itemize subitem}{\color{udeaTealDark}\small$\ast$}
+\setbeamertemplate{enumerate items}[default]
+\setlist[itemize]{leftmargin=1.15em, topsep=3pt, itemsep=4pt, parsep=0pt}
+\setlist[enumerate]{leftmargin=1.4em, topsep=3pt, itemsep=4pt, parsep=0pt}
+
+\setbeamerfont{frametitle}{family=\titulos,series=\bfseries,size=\Large}
+\setbeamerfont{framesubtitle}{series=\mdseries,size=\normalsize}
+\setbeamerfont{block title}{series=\bfseries,size=\small}
+
+\newcommand{\udealogo}[1]{\includegraphics[height=#1]{logosimbolo_horizontal_blanco.png}}
+
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth,ht=1.45cm,dp=0.3cm,leftskip=0.55cm,rightskip=0.5cm]{frametitle}
+    \begin{minipage}[c][1.75cm][c]{0.74\paperwidth}
+      \usebeamerfont{frametitle}\insertframetitle\par
+      {\usebeamerfont{framesubtitle}\usebeamercolor[fg]{framesubtitle}\insertframesubtitle}
+    \end{minipage}%
+    \hfill
+    \raisebox{0.5cm}{\udealogo{0.48cm}}%
+  \end{beamercolorbox}%
+  \vspace{-2pt}%
+}
+
+\setbeamertemplate{footline}{%
+  \leavevmode
+  \hbox to \paperwidth{%
+   \hspace{0.55cm}%
+   {\scriptsize\color{udeaGreenMed}Optimización Bayesiana \textbullet\ \insertsectionhead}%
+   \hfil
+   {\scriptsize\color{black!45}\insertframenumber\,/\,\inserttotalframenumber}%
+   \hspace{0.55cm}%
+  }
+  \vspace{2mm}%
+}
+
+% Separador de sección
+\AtBeginSection[]{%
+  \begin{frame}[plain,noframenumbering]
+    \begin{tikzpicture}[remember picture,overlay]
+      \fill[udeaTealMed] (current page.north west) rectangle (current page.south east);
+      \fill[udeaGreen] (current page.south west) rectangle ($(current page.south east)+(0,0.9cm)$);
+      \draw[udeaLime,line width=1.6pt]
+        ($(current page.west)+(1.4cm,0.75cm)$) -- ($(current page.west)+(3.3cm,0.75cm)$);
+      \node[anchor=west,align=left,text width=12.5cm] at ($(current page.west)+(1.4cm,0.05cm)$) {%
+        {\sffamily\scriptsize\bfseries\color{white!78!black} PARTE \insertsectionnumber}\\[10pt]
+        {\institucional\bfseries\fontsize{30}{34}\selectfont\color{white}\insertsection}\\[8pt]
+        {\sffamily\small\color{white!90!black}\seccionlema}%
+      };
+      \node[anchor=east] at ($(current page.south east)+(-0.6cm,0.45cm)$) {\includegraphics[height=0.5cm]{logosimbolo_horizontal_blanco.png}};
+    \end{tikzpicture}
+  \end{frame}%
+}
+\newcommand{\seccionlema}{}
+\newcommand{\lema}[1]{\renewcommand{\seccionlema}{#1}}
+
+% Código
+\lstdefinestyle{pyudea}{
+  basicstyle=\code\scriptsize, keywordstyle=\color{udeaGreen}\bfseries,
+  commentstyle=\color{udeaTealDark}\itshape, stringstyle=\color{udeaPurple},
+  showstringspaces=false, breaklines=true, columns=fullflexible,
+  frame=single, rulecolor=\color{udeaGreen!35}, framesep=5pt,
+  xleftmargin=4pt, xrightmargin=4pt, numbers=none, tabsize=4,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1,
+}
+\lstset{style=pyudea,language=Python}
+
+% Ayudas
+\newcommand{\fuente}[1]{\vfill{\tiny\color{black!50}\itshape #1\par}}
+\newcommand{\destacado}[1]{{\color{udeaRed}\bfseries #1}}
+\newcommand{\verde}[1]{{\color{udeaGreen}\bfseries #1}}
+\newcommand{\x}{\mathbf{x}}
+\newcommand{\y}{\mathbf{y}}
+\newcommand{\f}{\mathbf{f}}
+\newcommand{\K}{\mathbf{K}}
+\newcommand{\GP}{\mathcal{GP}}
+\newcommand{\N}{\mathcal{N}}
+\newcommand{\simulado}{\tikz[baseline=(s.base)]\node[fill=udeaOrange!20,text=udeaInk,rounded corners=2pt,inner sep=2pt,font=\tiny\bfseries](s){SIMULADO};}
+
+% Animación por overlays: \animacion{prefijo}{último índice}{ancho}
+% Incluye gen/<prefijo>_0.pdf ... gen/<prefijo>_<n>.pdf, uno por diapositiva.
+\newcommand{\animacion}[3]{%
+  \foreach \k in {0,...,#2}{%
+    \pgfmathtruncatemacro{\slideno}{\k+1}%
+    \only<\slideno>{\includegraphics[width=#3]{gen/#1_\k}}%
+  }%
+}
+
+% Plantilla del helicóptero en TikZ: \helicoptero{a}{b}{c}{escala}
+\newcommand{\helicoptero}[4]{%
+\begin{tikzpicture}[scale=#4, line cap=round,
+    corte/.style={black, line width=0.8pt},
+    pliegue/.style={udeaGreen, line width=0.8pt, dash pattern=on 3pt off 2pt},
+    cota/.style={udeaRed, line width=0.6pt, {Latex[length=1.6mm]}-{Latex[length=1.6mm]}},
+    lab/.style={font=\scriptsize\bfseries, text=udeaRed}]
+  \pgfmathsetmacro{\A}{#1}\pgfmathsetmacro{\B}{#2}\pgfmathsetmacro{\C}{#3}
+  \pgfmathsetmacro{\Wd}{2*\B}\pgfmathsetmacro{\Hn}{2}
+  \pgfmathsetmacro{\H}{\A+\Hn+\C}
+  \fill[udeaTeal!12] (0,0) rectangle (\Wd,-\H);
+  \draw[corte] (0,0) rectangle (\Wd,-\H);
+  \draw[corte] (\B,0) -- (\B,-\A);
+  \draw[corte] (0,-\A-\Hn) -- (\B/2,-\A-\Hn);
+  \draw[corte] (\Wd-\B/2,-\A-\Hn) -- (\Wd,-\A-\Hn);
+  \draw[pliegue] (0,-\A) -- (\Wd,-\A);
+  \draw[pliegue] (\B/2,-\A-\Hn) -- (\B/2,-\H);
+  \draw[pliegue] (\Wd-\B/2,-\A-\Hn) -- (\Wd-\B/2,-\H);
+  \draw[pliegue] (\B/2,-\H+1.5) -- (\Wd-\B/2,-\H+1.5);
+  \node[font=\tiny,align=center] at (\B/2,-\A/2) {aspa\\A};
+  \node[font=\tiny,align=center] at (1.5*\B,-\A/2) {aspa\\B};
+  \node[font=\tiny] at (\B,-\A-\Hn/2) {cuello};
+  \node[font=\tiny,align=center] at (\B,-\A-\Hn-\C/2) {cuerpo};
+  \node[font=\tiny] at (\B,-\H+0.75) {clip};
+  \draw[cota] (-0.9,0) -- node[lab,left]{$a$} (-0.9,-\A);
+  \draw[cota] (0,0.9) -- node[lab,above]{$b$} (\B,0.9);
+  \draw[cota] (\Wd+0.9,-\A-\Hn) -- node[lab,right]{$c$} (\Wd+0.9,-\H);
+\end{tikzpicture}}
+
+% ---------------------------------------------------------------------
+\title{Optimización Bayesiana}
+\subtitle{Diseño de experimentos, Procesos Gaussianos y GPs multisalida}
+\author{Cristian Alfonso Jiménez Castaño, MSc \and Hernán Felipe García Arias, PhD}
+\institute{Facultad de Ingeniería, Universidad de Antioquia}
+\date{\today}
+
+\begin{document}
+
+% =======================================================================
+% PORTADA
+% =======================================================================
+\begin{frame}[plain,noframenumbering]
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[udeaGreen] (current page.north west) rectangle (current page.south east);
+  \fill[udeaTealMed] ($(current page.west)+(0,2.05cm)$) rectangle ($(current page.east)+(0,-2.05cm)$);
+  % helicóptero estilizado (decorativo)
+  \begin{scope}[shift={($(current page.east)+(-2.6cm,0.2cm)$)},rotate=-12,white,opacity=0.22]
+    \fill (-0.18,0) rectangle (0.18,-2.0);
+    \fill (-0.18,0) -- (-2.2,0.55) -- (-2.2,0.95) -- (0,0.35) -- cycle;
+    \fill (0.18,0) -- (2.2,0.55) -- (2.2,0.95) -- (0,0.35) -- cycle;
+    \draw[line width=1.2pt,-{Latex[length=2.5mm]}] (-1.2,1.5) arc[start angle=150,end angle=30,radius=1.4];
+  \end{scope}
+  \node[anchor=north west] at ($(current page.north west)+(1.4cm,-0.55cm)$) {\includegraphics[height=1.25cm]{logoUdeAIng_blanco.png}};
+  \node[anchor=west,align=left,text width=12.6cm] at ($(current page.west)+(1.4cm,-0.05cm)$) {%
+    {\sffamily\scriptsize\bfseries\color{udeaLime} TALLER \textbullet\ SEMILLERO DE INVESTIGACIÓN}\\[6pt]
+    {\institucional\bfseries\fontsize{31}{35}\selectfont\color{white} Optimización Bayesiana}\\[7pt]
+    {\institucional\fontsize{13}{17}\selectfont\color{white!92!black} Diseño de experimentos, Procesos Gaussianos y GPs multisalida\\ \textit{aplicados al diseño de helicópteros de papel}}%
+  };
+  \node[anchor=south west,align=left] at ($(current page.south west)+(1.4cm,0.55cm)$) {%
+    {\institucional\fontsize{12}{15}\selectfont\color{white} Cristian Alfonso Jiménez Castaño, MSc \quad\textbullet\quad Hernán Felipe García Arias, PhD}\\[3pt]
+    {\sffamily\scriptsize\color{white!85!black} Facultad de Ingeniería \textbullet\ Universidad de Antioquia \textbullet\ \today}%
+  };
+\end{tikzpicture}
+\end{frame}
+
+% =======================================================================
+\begin{frame}{Ruta del taller}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.56\textwidth}
+      \small
+      \begin{tikzpicture}[
+          paso/.style={rounded corners=3pt, minimum height=0.68cm, text width=6.6cm, inner sep=4pt, font=\small},
+          tiempo/.style={font=\scriptsize\bfseries, text=black!55, anchor=east}]
+        \foreach \i/\t/\c/\m in {0/{\faHelicopter\ El reto: ¿qué helicóptero vuela más?}/udeaGreen/5',
+                                 1/{\faTh\ Diseño de experimentos: hipercubo latino}/udeaGreenMed/10',
+                                 2/{\faChartArea\ Procesos Gaussianos}/udeaTealMed/20',
+                                 3/{\faProjectDiagram\ GPs multisalida}/udeaTealDark/10',
+                                 4/{\faCrosshairs\ Optimización Bayesiana}/udeaPurple/15',
+                                 5/{\faCut\ Actividad: helicópteros de papel}/udeaOrange/60'}{
+          \node[paso, fill=\c, text=white] (p\i) at (0,-0.85*\i) {\t};
+          \node[tiempo] at ($(p\i.west)+(-0.1,0)$) {\m};
+        }
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      \begin{block}{Al terminar podrás\dots}
+        \small
+        \begin{itemize}
+          \item elegir \textbf{dónde medir primero} con un diseño que llene el espacio;
+          \item \textbf{predecir con incertidumbre} usando un GP;
+          \item modelar \textbf{varias salidas correlacionadas};
+          \item decidir \textbf{qué experimento hacer después}, y optimizar algo real con muy pocos ensayos.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =======================================================================
+\lema{Optimizar cuando cada evaluación cuesta}
+\section{El reto}
+% =======================================================================
+
+\begin{frame}{¿Qué helicóptero de papel vuela más tiempo?}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.36\textwidth}
+      \centering
+      \helicoptero{9}{4.5}{8}{0.24}\\[2pt]
+      {\tiny\color{black!55}— corte \quad {\color{udeaGreen}- - pliegue}}
+    \end{column}
+    \begin{column}{0.62\textwidth}
+      \small
+      \begin{itemize}
+        \item Diseño clásico de G.\,E.\,P.~Box para enseñar diseño de experimentos.
+        \item Tres \textbf{variables de diseño}: largo del aspa $a$, ancho del aspa $b$
+              y largo del cuerpo $c$.
+        \item \textbf{Respuesta}: tiempo de vuelo desde 2.5\,m \\
+              (y la \textbf{deriva}, es decir, qué tan lejos cae del punto de lanzamiento).
+      \end{itemize}
+      \vspace{2pt}
+      \begin{alertblock}{La restricción que lo cambia todo}
+        \small Cada diseño toma \textbf{$\sim$5 minutos} entre construirlo y lanzarlo 3 veces.
+        Cada equipo tendrá tiempo para unos \destacado{12 helicópteros}.
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+  \fuente{G.\,E.\,P. Box (1992). Teaching engineers experimental design with a paper helicopter. \emph{Quality Engineering}, 4(3). \quad Video de referencia: ``Cómo hacer un helicóptero de papel'', canal \emph{Vuela TU Curiosidad} (YouTube).}
+\end{frame}
+
+\begin{frame}{Optimización de funciones \emph{caja negra} costosas}
+  \[
+    \x^\star \;=\; \arg\max_{\x\in\mathcal{X}} \; f(\x)
+    \qquad\text{observando solo}\qquad y = f(\x) + \varepsilon
+  \]
+  \vspace{-10pt}
+  \begin{center}\footnotesize
+    donde $\mathcal{X}\subset\mathbb{R}^d$ es el \textbf{espacio de diseño}: todas las combinaciones posibles de las $d$ variables que controlamos.
+  \end{center}
+  \vspace{-4pt}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \small
+      \textbf{Lo que hace difícil el problema}
+      \begin{itemize}
+        \item $f$ es \textbf{costosa}: cada evaluación cuesta tiempo, dinero o material.
+        \item No conocemos su fórmula ni sus \textbf{gradientes}.
+        \item Las mediciones tienen \textbf{ruido} (el cronómetro, la corriente de aire\dots).
+        \item Tenemos un \textbf{presupuesto} fijo de evaluaciones.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \small
+      \textbf{Esto aparece en todas partes}
+      \begin{itemize}
+        \item[\faBrain] Hiperparámetros de redes neuronales.
+        \item[\faFlask] Formulación de materiales y procesos químicos.
+        \item[\faCogs] Diseño en ingeniería (perfiles alares, antenas, controladores PID).
+        \item[\faSeedling] Agricultura, dosis de fármacos, pruebas A/B\dots
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{¿Qué es $d$? La dimensión del espacio de diseño}
+  \small
+  $d$ es el \textbf{número de variables de diseño} (variables explicativas o predictoras): las entradas
+  $\x = (x_1,\dots,x_d)\in\mathcal{X}\subset\mathbb{R}^d$ que podemos controlar. Con 10 niveles por variable:
+  \vspace{-4pt}
+  \begin{center}
+  \begin{tikzpicture}[scale=0.85,
+      eje/.style={-{Latex[length=1.8mm]}, line width=0.7pt, udeaInk!70},
+      lab/.style={font=\scriptsize, text=udeaInk},
+      tit/.style={font=\small\bfseries, text=udeaGreen},
+      pie/.style={font=\scriptsize, text=black!65, align=center}]
+    % ---------------- 1D ----------------
+    \begin{scope}[shift={(0,0)}]
+      \draw[eje] (-0.15,1.2) -- (3.3,1.2) node[lab, below left]{$a$};
+      \foreach \i in {0,...,9} \node[dot=3.2pt] at ({0.15+0.3*\i},1.2) {};
+      \node[pie] at (1.5,0.35) {{\normalsize\bfseries\color{udeaGreen}$d = 1$}\\ \textbf{10} puntos $(a)$};
+    \end{scope}
+    % ---------------- 2D ----------------
+    \uncover<2->{
+    \begin{scope}[shift={(4.3,0)}]
+      \draw[udeaGreen!30] (0,0.9) rectangle (2.4,3.0);
+      \draw[eje] (-0.15,0.9) -- (2.75,0.9) node[lab, below left]{$a$};
+      \draw[eje] (0,0.75) -- (0,3.2) node[lab, above left]{$c$};
+      \foreach \i in {0,...,9} \foreach \j in {0,...,9}
+        \node[dot=2.2pt] at ({0.12+0.24*\i},{1.0+0.21*\j}) {};
+      \node[pie] at (1.3,0.35) {{\normalsize\bfseries\color{udeaGreen}$d = 2$}\\ \textbf{100} puntos $(a, c)$};
+    \end{scope}}
+    % ---------------- 3D ----------------
+    \uncover<3->{
+    \begin{scope}[shift={(8.6,0)}, x={(0.24cm,0cm)}, y={(0cm,0.21cm)}, z={(0.11cm,0.085cm)}]
+      % caras del cubo
+      \draw[udeaGreen!30] (0,4.3,0) -- (10,4.3,0) -- (10,14.3,0) -- (0,14.3,0) -- cycle;
+      \draw[udeaGreen!30] (0,14.3,0) -- (0,14.3,10) -- (10,14.3,10) -- (10,14.3,0);
+      \draw[udeaGreen!30] (10,4.3,0) -- (10,4.3,10) -- (10,14.3,10);
+      \foreach \k in {9,...,0}{
+        \pgfmathsetmacro{\op}{0.25+0.075*(9-\k)}
+        \foreach \i in {0,...,9} \foreach \j in {0,...,9}
+          \node[dot=1.5pt, opacity=\op] at ({0.5+\i},{4.8+\j},{0.5+\k}) {};
+      }
+      \draw[eje] (0,4.3,0) -- (11.5,4.3,0) node[lab, below]{$a$};
+      \draw[eje] (0,4.3,0) -- (0,15.5,0) node[lab, left]{$c$};
+      \draw[eje] (10,4.3,0) -- (10,4.3,12) node[lab, right]{$b$};
+      \node[pie] at (6,1.7) {{\normalsize\bfseries\color{udeaGreen}$d = 3$}\\ \textbf{1\,000} puntos $(a, b, c)$};
+    \end{scope}}
+  \end{tikzpicture}
+  \end{center}
+  \vspace{-8pt}
+  \uncover<4->{%
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.56\textwidth}
+      \footnotesize
+      \setlist[itemize]{itemsep=1pt,topsep=0pt}
+      \begin{itemize}
+        \item Cada variable nueva \textbf{multiplica} el tamaño del espacio: con $n$ niveles hay $n^d$ combinaciones.
+        \item En el taller: $d=2$ ($a$ y $c$), o $d=3$ si el equipo decide variar también $b$.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      \begin{alertblock}{Con 25 helicópteros\dots}
+        \footnotesize cubrimos bien una recta, apenas una rejilla de $5\times5$ en el plano
+        y menos de $3\times3\times3$ en el cubo.
+      \end{alertblock}
+    \end{column}
+  \end{columns}}
+\end{frame}
+
+\begin{frame}{¿Por qué no probar con una rejilla o al azar?}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.46\textwidth}
+      \centering
+      \renewcommand{\arraystretch}{1.25}
+      \begin{tabular}{@{}c r@{}}
+        \toprule
+        \textbf{Variables $d$} & \textbf{Rejilla de 10 niveles} \\
+        \midrule
+        1 & 10 \\
+        2 & 100 \\
+        3 & 1\,000 \\
+        6 & \destacado{1\,000\,000} \\
+        \bottomrule
+      \end{tabular}\\[4pt]
+      {\scriptsize\color{black!60} la maldición de la dimensionalidad}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \small
+      \begin{itemize}
+        \item Con 25 ensayos, una rejilla en 3 variables apenas da $\approx 3$ niveles por eje.
+        \item El azar \textbf{no aprende}: el ensayo 25 se elige igual de ``a ciegas'' que el primero.
+      \end{itemize}
+      \begin{exampleblock}{La idea de la Optimización Bayesiana}
+        \small Usar \textbf{todo} lo observado para construir un \textbf{modelo con incertidumbre}
+        de $f$, y con él \textbf{decidir} cuál es el experimento más útil que podemos hacer después.
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =======================================================================
+\lema{¿Dónde medir cuando aún no sabemos nada?}
+\section{Diseño de experimentos}
+% =======================================================================
+
+\begin{frame}{Las primeras muestras: llenar el espacio}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \small
+      Sin modelo aún, lo mejor es \textbf{repartir} los ensayos para:
+      \begin{itemize}
+        \item ver \textbf{todas las regiones} del espacio de diseño;
+        \item estimar bien la \textbf{escala} de variación (los hiperparámetros del GP);
+        \item no repetir valores de una misma variable.
+      \end{itemize}
+      \vspace{4pt}
+      \begin{block}{Hipercubo latino (LHS)}
+        \small
+        Se divide cada eje en $n$ franjas iguales. Cada franja de \textbf{cada} variable
+        recibe \textbf{exactamente un} punto, como las torres en un tablero de ajedrez.
+      \end{block}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      \includegraphics[width=0.8\linewidth]{gen/lhs_build_6}
+    \end{column}
+  \end{columns}
+  \fuente{M.\,D. McKay, R.\,J. Beckman, W.\,J. Conover (1979). \emph{Technometrics}, 21(2), 239--245.}
+\end{frame}
+
+\begin{frame}{Construyendo un hipercubo latino, paso a paso}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.44\textwidth}
+      \centering
+      \animacion{lhs_build}{6}{0.88\linewidth}
+    \end{column}
+    \begin{column}{0.54\textwidth}
+      \footnotesize
+      \begin{enumerate}
+        \item Dividir cada eje en $n$ franjas de ancho $1/n$.
+        \item<2-> Elegir al azar una franja libre de $x_1$ y una de $x_2$.
+        \item<3-> Ubicar el punto al azar dentro de esa celda.
+        \item<4-> Marcar esa fila y esa columna como \textbf{ocupadas} (sombreado).
+        \item<5-> Repetir hasta tener $n$ puntos.
+      \end{enumerate}
+      \vspace{6pt}
+      \uncover<7->{%
+      \begin{exampleblock}{Resultado}
+        \small Un punto por franja en \textbf{cada} eje: ninguna fila ni columna se repite.
+        En la siguiente lámina, lo mismo en una fórmula.
+      \end{exampleblock}}
+    \end{column}
+  \end{columns}
+\end{frame}
+\begin{frame}{El hipercubo latino en una fórmula}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.33\textwidth}
+      \centering
+      \includegraphics[width=0.92\linewidth]{gen/lhs_formula}\\[3pt]
+      {\scriptsize
+      \renewcommand{\arraystretch}{1.05}
+      \setlength{\tabcolsep}{3.2pt}
+      \begin{tabular}{@{}l *{6}{c}@{}}
+        \toprule
+        $i$ & \textcolor{udeaRed}{\textbf{1}} & 2 & 3 & 4 & 5 & 6 \\
+        \midrule
+        $\pi_a(i)$ & \textcolor{udeaRed}{\textbf{1}} & 2 & 0 & 5 & 4 & 3 \\
+        $\pi_c(i)$ & \textcolor{udeaRed}{\textbf{1}} & 0 & 4 & 2 & 5 & 3 \\
+        \bottomrule
+      \end{tabular}}\\[2pt]
+      {\tiny\color{black!60} El diseño de la lámina anterior ($n=6$).}
+    \end{column}
+    \begin{column}{0.64\textwidth}
+      \vspace{-6pt}
+      \[
+        x_{ij} \;=\; \frac{\pi_j(i) \;+\; u_{ij}}{n}
+      \]
+      \vspace{-10pt}
+      \footnotesize
+      \setlist[itemize]{itemsep=1.5pt,topsep=1pt}
+      \begin{itemize}
+        \item $i = 1,\dots,n$: el \textbf{helicóptero}; $j$: la \textbf{variable} ($a$ o $c$).
+        \item $\pi_j$: una \textbf{permutación} (reordenamiento) de las franjas $0,\dots,n-1$.
+              \textbf{$\pi_j(i)$ = franja de la variable $j$ que le toca al helicóptero $i$.}
+              Cada número aparece una vez $\Rightarrow$ un helicóptero por franja.
+        \item $u_{ij}\in[0,1)$: dónde cae \textbf{dentro} de su franja (al azar; $u=0.5$ es el centro).
+        \item Al dividir entre $n$ queda en $[0,1)$; luego, a cm: $\text{mín} + x\,(\text{máx}-\text{mín})$.
+      \end{itemize}
+      \vspace{-3pt}
+      \begin{exampleblock}{Helicóptero \textcolor{white}{1}}
+        \footnotesize Franja $\pi_a(1)=1$ y $u_a = 0.87$ $\Rightarrow$ $x_a = (1 + 0.87)/6 = 0.31$.
+        En el notebook: $\pi_j$ = \texttt{rng.permutation(n)}, \ $u$ = \texttt{rng.random(n)}.
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+
+\begin{frame}{Rejilla, azar, LHS y LHS \emph{maximin}}
+  \centering
+  \includegraphics[width=0.8\textwidth]{gen/doe_compare}\\[-2pt]
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item Marcas en los ejes = \textbf{proyecciones}: el LHS da $n$ niveles por variable.
+        \item El azar puro deja \textbf{huecos y grumos}.
+        \item Alternativas al LHS: secuencias de Sobol y Halton.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textcolor{udeaRed}{$d_{\min} = \min_{i\neq k}\lVert\mathbf{x}_i-\mathbf{x}_k\rVert$}: distancia entre
+              los \textbf{dos puntos más cercanos} (segmento rojo). Si es pequeña, hay dos ensayos casi repetidos.
+        \item \textbf{Maximin}: entre muchos LHS, elegir el de \textbf{mayor} $d_{\min}$ (maximizar el mínimo).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{¿Por qué importan las proyecciones?}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{gen/doe_projection}\\[4pt]
+      \small
+      Si solo $x_1$ importa (algo frecuente: \emph{dispersión de efectos}),
+      una rejilla $3\times3$ ve \destacado{3} valores y un LHS de 9 puntos ve \verde{9}.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+\begin{lstlisting}
+from scipy.stats import qmc
+
+lhs = qmc.LatinHypercube(d=2, optimization="random-cd",
+                         seed=7)
+U = lhs.random(n=10)          # puntos en [0,1]^2
+
+# a en [5,12] cm, c en [4,10] cm
+X = qmc.scale(U, [5, 4], [12, 10])
+\end{lstlisting}
+      \scriptsize Regla práctica: $n_0 \approx 10\,d$ puntos iniciales (Loeppky et al., 2009).
+      Como el papel cuesta, en el taller cada equipo decide su $n_0$.
+    \end{column}
+  \end{columns}
+  \fuente{J.\,L. Loeppky, J. Sacks, W.\,J. Welch (2009). \emph{Technometrics}, 51(4), 366--376.}
+\end{frame}
+
+% =======================================================================
+\lema{Una distribución de probabilidad sobre funciones}
+\section{Procesos Gaussianos}
+% =======================================================================
+
+\begin{frame}{La Gaussiana multivariada: dos propiedades clave}
+  \small
+  \[
+    \begin{bmatrix}\f_1\\ \f_2\end{bmatrix}\sim
+    \N\!\left(\begin{bmatrix}\bm\mu_1\\ \bm\mu_2\end{bmatrix},
+    \begin{bmatrix}\bm\Sigma_{11} & \bm\Sigma_{12}\\ \bm\Sigma_{21} & \bm\Sigma_{22}\end{bmatrix}\right)
+  \]
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \begin{block}{1. Marginalizar es gratis}
+        \[ p(\f_2) = \N\big(\bm\mu_2,\ \bm\Sigma_{22}\big) \]
+        Basta con ``ignorar'' las otras variables.
+      \end{block}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \begin{block}{2. Condicionar es álgebra lineal}
+        \vspace{-6pt}
+        \begin{align*}
+          p(\f_2\mid\f_1) &= \N\big(\bm\mu_{2|1},\ \bm\Sigma_{2|1}\big)\\
+          \bm\mu_{2|1} &= \bm\mu_2 + \bm\Sigma_{21}\bm\Sigma_{11}^{-1}(\f_1-\bm\mu_1)\\
+          \bm\Sigma_{2|1} &= \bm\Sigma_{22} - \bm\Sigma_{21}\bm\Sigma_{11}^{-1}\bm\Sigma_{12}
+        \end{align*}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{4pt}
+  \centering
+  Todo un GP es \textbf{esto mismo}, aplicado a los valores de una función.
+\end{frame}
+
+\begin{frame}{Condicionar: observar $f_1$ nos informa sobre $f_2$}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.64\textwidth}
+      \centering
+      \animacion{mvn_cond}{2}{\linewidth}
+    \end{column}
+    \begin{column}{0.34\textwidth}
+      \small
+      \only<1>{La correlación $\rho=0.8$ dice que $f_1$ y $f_2$ ``se mueven juntas''.}
+      \only<2>{Medimos $f_1 = 1.2$: nos quedamos con la \textbf{rebanada} de la nube sobre la línea roja.}
+      \only<3>{%
+        La condicional es otra Gaussiana:
+        \begin{itemize}
+          \item su \textbf{media se movió}: $\rho\,f_1 = 0.96$;
+          \item su \textbf{varianza bajó}: $1-\rho^2 = 0.36$.
+        \end{itemize}
+        \vspace{2pt}
+        \verde{Medir reduce la incertidumbre}, más cuanto mayor es la correlación.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{De vectores a funciones}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.7\textwidth}
+      \centering
+      \animacion{vec2func}{3}{\linewidth}
+    \end{column}
+    \begin{column}{0.28\textwidth}
+      \small
+      Ponemos las $f_i$ en orden y hacemos que la covarianza dependa de la \textbf{distancia}:
+      \[ \Sigma_{ij} = k(x_i, x_j) \]
+      \only<1-2>{Índices cercanos $\Rightarrow$ valores parecidos.}
+      \only<3->{Con muchas dimensiones, cada muestra ya \textbf{parece una función suave}.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Proceso Gaussiano: definición}
+  \begin{block}{Definición}
+    Un \textbf{Proceso Gaussiano} es una colección de variables aleatorias tal que
+    \textbf{cualquier subconjunto finito} tiene distribución Gaussiana conjunta.
+    \[
+      f \sim \GP\big(m(\x),\, k(\x,\x')\big)
+      \quad\Longleftrightarrow\quad
+      \big[f(\x_1),\dots,f(\x_n)\big]^\top \sim \N\big(\mathbf{m},\, \K\big),\ \ K_{ij}=k(\x_i,\x_j)
+    \]
+  \end{block}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \small
+      \begin{itemize}
+        \item $m(\x)$: función de media (suele tomarse $0$ tras normalizar los datos).
+        \item $k(\x,\x')$: \textbf{kernel} o función de covarianza. Codifica lo que creemos sobre $f$: suavidad, escala, periodicidad\dots
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \small
+      \begin{itemize}
+        \item Es un modelo \textbf{no paramétrico}: la complejidad crece con los datos.
+        \item Gracias a la marginalización, solo calculamos en los puntos que nos interesan.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \fuente{C.\,E. Rasmussen, C.\,K.\,I. Williams (2006). \emph{Gaussian Processes for Machine Learning}. MIT Press (gratis en gaussianprocess.org/gpml).}
+\end{frame}
+
+\begin{frame}{El kernel define el ``carácter'' de las funciones}
+  \centering
+  \includegraphics[width=0.9\textwidth]{gen/kernels}\\[1pt]
+  \scriptsize
+  $k_{\text{RBF}} = \sigma_f^2\exp\!\big(-\tfrac{r^2}{2\ell^2}\big)$ \quad
+  $k_{\text{M3/2}} = \sigma_f^2\big(1+\tfrac{\sqrt3 r}{\ell}\big)e^{-\sqrt3 r/\ell}$ \quad
+  $k_{\text{M1/2}} = \sigma_f^2 e^{-r/\ell}$ \quad
+  $k_{\text{Per}} = \sigma_f^2\exp\!\big(-\tfrac{2\sin^2(\pi r/p)}{\ell^2}\big)$,\quad $r=\|\x-\x'\|$
+\end{frame}
+
+\begin{frame}{Regresión con GPs: el posterior}
+  \small
+  Datos $\mathcal{D}=\{(\x_i,y_i)\}_{i=1}^n$, \ $y_i = f(\x_i)+\varepsilon_i$, \ $\varepsilon_i\sim\N(0,\sigma_n^2)$.
+  Condicionando la Gaussiana conjunta de $(\y,\ f_*)$:
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \begin{block}{Predicción en un punto nuevo $\x_*$}
+        \vspace{-4pt}
+        \begin{align*}
+          \mu(\x_*) &= \mathbf{k}_*^\top\big(\K + \sigma_n^2\mathbf{I}\big)^{-1}\y\\
+          \sigma^2(\x_*) &= k(\x_*,\x_*) - \mathbf{k}_*^\top\big(\K+\sigma_n^2\mathbf{I}\big)^{-1}\mathbf{k}_*
+        \end{align*}
+        con $\mathbf{k}_* = [k(\x_1,\x_*),\dots,k(\x_n,\x_*)]^\top$.
+      \end{block}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{itemize}
+        \item La media es una \textbf{combinación ponderada} de las observaciones.
+        \item La varianza \textbf{no depende de $\y$}: solo de \emph{dónde} medimos.
+        \item Lejos de los datos, $\sigma^2\to k(\x_*,\x_*)$: el GP \verde{sabe que no sabe}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{2pt}
+  \centering\scriptsize\color{black!60}
+  En la práctica: factorización de Cholesky, $\mathcal{O}(n^3)$. Sin problema para $n$ de unos pocos miles, y en BO $n$ es pequeño.
+\end{frame}
+
+\begin{frame}{Del prior al posterior, observación por observación}
+  \centering
+  \animacion{posterior}{5}{0.9\textwidth}\\[2pt]
+  \small
+  \only<1>{Sin datos: funciones suaves cualesquiera, con una banda de incertidumbre uniforme.}
+  \only<2>{Una observación: todas las muestras pasan cerca de ella, y la banda se cierra a su alrededor.}
+  \only<3-4>{Cada dato nuevo (\textcolor{udeaRed}{rojo}) reduce la incertidumbre en su vecindad.}
+  \only<5>{Entre datos cercanos la incertidumbre es pequeña; en las zonas vacías sigue siendo grande.}
+  \only<6>{Con 8 datos la media sigue de cerca a la función real. \textbf{¿Dónde medirías ahora?}}
+\end{frame}
+
+\begin{frame}{Hiperparámetros: ¿qué tan suave es la función?}
+  \centering
+  \includegraphics[width=0.92\textwidth]{gen/lengthscale}\\[0pt]
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.56\textwidth}
+      \footnotesize
+      Se eligen $\bm\theta = (\ell, \sigma_f, \sigma_n)$ maximizando la \textbf{verosimilitud marginal}:
+      \[
+        \log p(\y\mid\bm\theta) =
+        \underbrace{-\tfrac12\y^\top\K_y^{-1}\y}_{\text{ajuste a los datos}}
+        \underbrace{-\tfrac12\log|\K_y|}_{\text{penaliza complejidad}}
+        - \tfrac n2\log 2\pi
+      \]
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \small
+      \begin{itemize}
+        \item El ``\emph{Occam's razor}'' viene incluido: no hace falta validación cruzada.
+        \item Con pocos datos conviene acotar $\bm\theta$ o ponerles un prior.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =======================================================================
+\lema{Cuando medimos varias cosas a la vez}
+\section{GPs multisalida}
+% =======================================================================
+
+\begin{frame}{¿Por qué varias salidas?}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      En cada lanzamiento medimos \textbf{dos} cosas:
+      \begin{itemize}
+        \item $f_1(\x)$: \textbf{tiempo de vuelo} (queremos maximizarlo);
+        \item $f_2(\x)$: \textbf{deriva}, la distancia al punto de lanzamiento (queremos que sea pequeña).
+      \end{itemize}
+      Ambas dependen del mismo diseño y \textbf{están correlacionadas}: aspas largas dan más
+      tiempo, pero también más deriva.
+      \vspace{4pt}
+      \begin{block}{Idea}
+        \small Modelarlas \textbf{juntas} para que lo aprendido de una salida sirva para la otra,
+        sobre todo donde una de ellas tiene pocos datos.
+      \end{block}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \small
+      \textbf{Otros ejemplos}
+      \begin{itemize}
+        \item[\faLayerGroup] \textbf{Multi-fidelidad}: simulación barata + experimento caro.
+        \item[\faMapMarked] Sensores que miden varias variables (temperatura, humedad\dots).
+        \item[\faUsers] \textbf{Multi-tarea}: el mismo problema en varios pacientes o máquinas.
+        \item[\faBalanceScale] Optimización con \textbf{restricciones} o con \textbf{varios objetivos}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Modelo lineal de corregionalización (LMC)}
+  \centering
+  \animacion{lmc_latent}{1}{0.8\textwidth}\\[-2pt]
+  \footnotesize
+  \[
+    f_d(\x) = \sum_{q=1}^{Q} a_{d,q}\, u_q(\x), \qquad u_q\sim\GP(0,k_q)\ \text{independientes}
+    \quad\Rightarrow\quad
+    \operatorname{cov}\!\big(f_i(\x), f_j(\x')\big) = \sum_q b^{q}_{ij}\, k_q(\x,\x')
+  \]
+  \only<1>{\scriptsize Pocas funciones latentes ``compartidas''\dots}
+  \only<2>{\scriptsize \dots que se combinan de forma distinta en cada salida: \textbf{las salidas quedan correlacionadas}.}
+\end{frame}
+
+\begin{frame}{Caso particular: corregionalización intrínseca (ICM)}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{gen/icm_cov}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      \small
+      Un solo kernel para todas las salidas ($Q=1$):
+      \[
+        \operatorname{cov}\!\big(f_i(\x), f_j(\x')\big) = B_{ij}\,k(\x,\x')
+      \]
+      \vspace{-6pt}
+      \begin{align*}
+        \K_{\text{conjunta}} &= \mathbf{B}\otimes\K\\
+        \mathbf{B} &= \mathbf{W}\mathbf{W}^\top + \operatorname{diag}(\bm\kappa)
+      \end{align*}
+      \begin{itemize}
+        \item $\mathbf{B}$: matriz de \textbf{corregionalización}; se aprende maximizando la verosimilitud marginal.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \fuente{M.\,A. Álvarez, L. Rosasco, N.\,D. Lawrence (2012). Kernels for vector-valued functions: a review. \emph{Found. Trends Mach. Learn.} \quad E. Bonilla, K. Chai, C. Williams (2007). Multi-task Gaussian process prediction. NeurIPS.}
+\end{frame}
+
+\begin{frame}{Transferir información entre salidas}
+  \centering
+  \animacion{mogp}{2}{0.8\textwidth}\\[0pt]
+  \small
+  \only<1>{La deriva solo se midió en la mitad izquierda (datos \textbf{heterotópicos}).}
+  \only<2>{Con GPs \textbf{independientes}, la salida 2 no sabe qué pasa a la derecha y vuelve a su media.}
+  \only<3>{El \textbf{ICM} aprende que las salidas están correlacionadas y \textbf{predice la caída} de la salida 2 sin haberla medido allí.}
+\end{frame}
+
+% =======================================================================
+\lema{Decidir qué experimento hacer después}
+\section{Optimización Bayesiana}
+% =======================================================================
+
+\begin{frame}{Juntando las piezas: el ciclo de la Optimización Bayesiana}
+  \centering
+  \begin{tikzpicture}[
+      caja/.style={rounded corners=4pt, minimum width=3.3cm, minimum height=1.05cm, align=center,
+                   font=\small\bfseries, text=white},
+      flecha/.style={-{Latex[length=2.6mm]}, line width=1.3pt, udeaInk!70},
+      nota/.style={font=\scriptsize, text=black!65, align=center}]
+    \node[caja, fill=udeaGreenMed] (doe) at (-5.2,0) {Diseño inicial\\[-1pt]\scriptsize\mdseries hipercubo latino};
+    \node[caja, fill=udeaGreen] (exp) at (0,1.55) {Experimentar\\[-1pt]\scriptsize\mdseries construir y lanzar};
+    \node[caja, fill=udeaTealMed] (gp) at (3.9,0) {Modelo sustituto\\[-1pt]\scriptsize\mdseries Proceso Gaussiano};
+    \node[caja, fill=udeaPurple] (acq) at (0,-1.55) {Decidir\\[-1pt]\scriptsize\mdseries función de adquisición};
+    \draw[flecha] (doe) -- (exp);
+    \draw[flecha] (exp) to[bend left=18] node[nota, above right]{datos $\mathcal{D}_n$} (gp);
+    \draw[flecha] (gp) to[bend left=18] node[nota, below right]{$\mu(\x),\ \sigma(\x)$} (acq);
+    \draw[flecha] (acq) to[bend left=35] node[nota, left, xshift=-2pt]{siguiente\\$\x_{n+1}$} (exp);
+    \node[nota, text width=3.2cm] at (-5.2,-0.85) {\textcolor{udeaGreen}{\faCheck}\ Parte 2};
+    \node[nota, text width=3.2cm] at (4.3,-0.85) {\textcolor{udeaGreen}{\faCheck}\ Partes 3 y 4};
+    \node[nota, text width=3.2cm] at (0,-2.45) {\textbf{Parte 5: ahora}};
+    \node[nota, text width=3.2cm] at (0,2.45) {Parte 6: ¡ustedes!};
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{El algoritmo}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.54\textwidth}
+      \begin{block}{Optimización Bayesiana}
+        \small
+        \begin{enumerate}
+          \item Diseño inicial $\mathcal{D}_{n_0}$ con un \textbf{LHS}.
+          \item \textbf{Repetir} mientras quede presupuesto:
+          \begin{enumerate}[label=\alph*.]
+            \item Ajustar el GP a $\mathcal{D}_n$ $\to$ $\mu_n(\x),\ \sigma_n(\x)$.
+            \item $\x_{n+1} = \arg\max_{\x}\ \alpha(\x\mid\mathcal{D}_n)$.
+            \item Evaluar $y_{n+1} = f(\x_{n+1}) + \varepsilon$.
+            \item $\mathcal{D}_{n+1} = \mathcal{D}_n\cup\{(\x_{n+1},y_{n+1})\}$.
+          \end{enumerate}
+          \item Recomendar el mejor diseño.
+        \end{enumerate}
+      \end{block}
+    \end{column}
+    \begin{column}{0.43\textwidth}
+      \small
+      \begin{itemize}
+        \item $\alpha(\x)$ es la \textbf{función de adquisición}: mide qué tan útil sería evaluar en $\x$.
+        \item Maximizar $\alpha$ es \textbf{barato}: no requiere experimentos, solo el GP.
+        \item Cambiamos un problema caro por muchos problemas baratos.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \fuente{B. Shahriari et al. (2016). Taking the human out of the loop: a review of Bayesian optimization. \emph{Proc. IEEE} 104(1). \quad R. Garnett (2023). \emph{Bayesian Optimization}. Cambridge Univ. Press (gratis en bayesoptbook.com).}
+\end{frame}
+
+\begin{frame}{Funciones de adquisición}
+  \small
+  Sea $f^+$ el mejor valor observado y $z = \dfrac{\mu(\x)-f^+-\xi}{\sigma(\x)}$.
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \begin{block}{Prob. de mejora (PI)}
+        \[ \alpha_{\text{PI}} = \Phi(z) \]
+        ¿Qué tan probable es mejorar? Tiende a ser \textbf{conservadora}.
+      \end{block}
+    \end{column}
+    \begin{column}{0.36\textwidth}
+      \begin{block}{Mejora esperada (EI)}
+        \vspace{-4pt}
+        \[ \alpha_{\text{EI}} = \underbrace{(\mu-f^+-\xi)\,\Phi(z)}_{\text{explotar}} + \underbrace{\sigma\,\phi(z)}_{\text{explorar}} \]
+        ¿\textbf{Cuánto} esperamos mejorar? Es la más usada.
+      \end{block}
+    \end{column}
+    \begin{column}{0.29\textwidth}
+      \begin{block}{Cota superior (UCB)}
+        \[ \alpha_{\text{UCB}} = \mu + \beta\,\sigma \]
+        ``Optimismo ante la incertidumbre''. $\beta$ regula la exploración.
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{6pt}
+  \centering\footnotesize
+  $\xi\ge 0$ es un pequeño margen que favorece la exploración; $\Phi$ y $\phi$ son la CDF y la PDF de la normal estándar.
+\end{frame}
+
+\begin{frame}{Mismo posterior, distintas decisiones}
+  \centering
+  \includegraphics[width=0.72\textwidth]{gen/acq_compare}\\[2pt]
+  \small Las líneas punteadas a la izquierda marcan el punto que elegiría cada función de adquisición.
+\end{frame}
+
+\begin{frame}{La Optimización Bayesiana en acción}
+  \centering
+  \animacion{bo_iter}{8}{0.8\textwidth}\\[0pt]
+  \small
+  \only<1>{Tres puntos iniciales. La EI es grande donde \textbf{no sabemos nada}, como el borde izquierdo.}
+  \only<2-3>{\textbf{Exploración}: se visitan las regiones con mayor incertidumbre.}
+  \only<4-5>{El GP ``descubre'' que la zona derecha es prometedora.}
+  \only<6-7>{\textbf{Explotación}: la EI se concentra alrededor del máximo.}
+  \only<8-9>{Tras unas pocas evaluaciones, la EI es casi cero en todo el dominio: \verde{convergió}.}
+\end{frame}
+
+\begin{frame}{Optimizar con restricciones usando el GP multisalida}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.64\textwidth}
+      \centering
+      \animacion{cbo}{2}{\linewidth}
+    \end{column}
+    \begin{column}{0.34\textwidth}
+      \small
+      \[ \max_{\x}\ f_{\text{tiempo}}(\x) \]
+      \vspace{-10pt}
+      \[ \text{sujeto a}\quad f_{\text{deriva}}(\x)\le\tau \]
+      \only<1>{La EI sola sugiere el aspa que \textbf{más tiempo} da, aunque derive mucho.}
+      \only<2>{El GP de la deriva da la probabilidad de cumplir la restricción:
+        \[ P[\text{factible}] = \Phi\!\Big(\tfrac{\tau-\mu_d(\x)}{\sigma_d(\x)}\Big) \]}
+      \only<3>{%
+        \[ \alpha(\x) = \text{EI}(\x)\times P[\text{factible}](\x) \]
+        El óptimo se mueve hacia \textbf{aspas más cortas} que sí cumplen la restricción.}
+    \end{column}
+  \end{columns}
+  \fuente{J. Gardner et al. (2014). Bayesian optimization with inequality constraints. ICML. \quad M. Gelbart, J. Snoek, R. Adams (2014). Bayesian optimization with unknown constraints. UAI.}
+\end{frame}
+
+\begin{frame}{Varios equipos a la vez: optimización por lotes}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      Si un equipo construye 2 helicópteros en paralelo, necesita \textbf{2 sugerencias por ronda},
+      y deben ser \textbf{distintas}.
+      \begin{block}{Penalización local}
+        \small
+        \begin{enumerate}
+          \item Elegir $\x_1 = \arg\max\alpha(\x)$.
+          \item ``Apagar'' $\alpha$ alrededor de $\x_1$, a una distancia del orden de la escala $\ell$ del GP:
+          \[ \alpha(\x) \leftarrow \alpha(\x)\Big(1 - e^{-\|\x-\x_1\|^2/2\ell^2}\Big) \]
+          \item Repetir para $\x_2,\dots$
+        \end{enumerate}
+      \end{block}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \small
+      \begin{itemize}
+        \item Alternativa: \emph{Kriging believer}, que finge haber observado $\mu(\x_1)$ en $\x_1$ y vuelve a calcular.
+        \item Los lotes cuestan algo de eficiencia por evaluación, pero \textbf{ahorran mucho tiempo real}.
+        \item Es lo que hace el notebook cuando \texttt{N\_POR\_RONDA} $> 1$.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \fuente{J. González, Z. Dai, P. Hennig, N. Lawrence (2016). Batch Bayesian optimization via local penalization. AISTATS.}
+\end{frame}
+
+\begin{frame}{El helicóptero en 2D: lo que ve el algoritmo \hfill\simulado}
+  \centering
+  \animacion{heli_bo}{3}{0.86\textwidth}\\[0pt]
+  \small
+  \only<1>{Tras el LHS inicial (\,$\square$\,), la EI apunta a una zona sin explorar.}
+  \only<2-3>{Cada nuevo diseño (\,$\circ$\,) afina la media del GP cerca del óptimo real ({\color{udeaOrange}$\bigstar$}).}
+  \only<4>{Con 17 helicópteros, la media del GP ya reproduce la región óptima y la EI se apaga en casi todo el dominio.}
+  \fuente{Simulador sintético (velocidad terminal de autorrotación con penalizaciones de estabilidad); no son datos reales.}
+\end{frame}
+
+\begin{frame}{¿Vale la pena? BO frente al azar \hfill\simulado}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.62\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{gen/bo_vs_random}
+    \end{column}
+    \begin{column}{0.36\textwidth}
+      \small
+      \begin{itemize}
+        \item Tras el LHS inicial (línea punteada), la BO \textbf{se separa} rápidamente del azar.
+        \item Con $\sim$12 helicópteros, la BO ya está más cerca del óptimo que el azar con 24.
+        \item Las ventajas crecen con la \textbf{dimensión} y con el \textbf{costo} de cada ensayo.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{En código: herramientas para la práctica}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+\begin{lstlisting}[basicstyle=\code\fontsize{6.6}{8.2}\selectfont]
+from sklearn.gaussian_process import (
+    GaussianProcessRegressor, kernels)
+from scipy.stats import norm, qmc
+
+k  = kernels.Matern(nu=2.5) + kernels.WhiteKernel()
+gp = GaussianProcessRegressor(k, normalize_y=True)
+gp.fit(X, y)                       # X: diseños, y: tiempos
+
+U  = qmc.Sobol(d=2).random(4096)   # candidatos
+Xc = qmc.scale(U, [5, 4], [12, 10])
+mu, sd = gp.predict(Xc, return_std=True)
+
+z  = (mu - y.max()) / sd
+ei = (mu - y.max())*norm.cdf(z) + sd*norm.pdf(z)
+x_next = Xc[ei.argmax()]           # siguiente experimento
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.39\textwidth}
+      \small
+      \textbf{Bibliotecas}
+      \begin{itemize}
+        \item \textbf{BoTorch / Ax} (PyTorch): lotes, restricciones, multiobjetivo, multi-fidelidad.
+        \item \textbf{Trieste} (GPflow), \textbf{Emukit}.
+        \item \textbf{GPyTorch}, \textbf{GPflow}: GPs y GPs multisalida a escala.
+        \item \textbf{Optuna}, \textbf{scikit-optimize}: interfaz sencilla.
+      \end{itemize}
+      \vspace{2pt}
+      \textbf{Este taller}: el notebook de Colab (scikit-learn y un ICM en numpy) y \texttt{gplib.py} para leer el código.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =======================================================================
+\lema{Helicópteros de papel: diseñar, construir, lanzar\dots\ y dejar que el GP decida}
+\section[Actividad]{Actividad}
+% =======================================================================
+
+\begin{frame}{La misión}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.6\textwidth}
+      \begin{exampleblock}{Objetivo}
+        \small
+        Cada \textbf{equipo} hace su propio ciclo de Optimización Bayesiana y busca, con
+        \textbf{a lo sumo 12 helicópteros}, el diseño $(a, c)$ que \textbf{maximiza el tiempo de vuelo} desde 2.5\,m.\\[2pt]
+        \textbf{Reto avanzado}: con deriva $\le 35$\,cm (GP multisalida).
+      \end{exampleblock}
+      \small
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabular}{@{}l l@{}}
+        \toprule
+        \textbf{Variable} & \textbf{¿Quién decide?}\\
+        \midrule
+        $a$: largo del aspa & el equipo define su rango\\
+        $c$: largo del cuerpo & el equipo define su rango\\
+        $b$: ancho del aspa & fijo, o variable si el equipo lo decide\\
+        \bottomrule
+      \end{tabular}\\[3pt]
+      \scriptsize Única restricción: la plantilla debe caber en una hoja carta. Se corta con precisión de 0.5\,cm, en papel bond y con un clip estándar.
+    \end{column}
+    \begin{column}{0.37\textwidth}
+      \small
+      \textbf{Equipos de 3--4 personas}
+      \begin{itemize}
+        \item[\faCut] \textbf{Constructor/a}: corta y dobla según la plantilla.
+        \item[\faHandPaper] \textbf{Lanzador/a}: suelta desde la altura marcada.
+        \item[\faStopwatch] \textbf{Cronometrista}: mide desde que suelta hasta que toca el piso.
+        \item[\faRuler] \textbf{Registrador/a}: mide la deriva y lleva el \textbf{notebook} en Colab.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Construcción y protocolo de medición}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.3\textwidth}
+      \centering
+      \helicoptero{9}{4.5}{8}{0.22}\\[2pt]
+      {\tiny — corte \quad {\color{udeaGreen}- - pliegue}}
+    \end{column}
+    \begin{column}{0.68\textwidth}
+      \footnotesize
+      \setlist[enumerate]{itemsep=1pt,topsep=1pt}
+      \textbf{Construcción} (plantillas impresas a escala 1:1)
+      \begin{enumerate}
+        \item Recortar el contorno y el corte central entre las aspas.
+        \item Cortes laterales bajo el cuello; doblar los laterales del cuerpo hacia adentro.
+        \item Doblar el pie 1.5\,cm hacia arriba y poner el clip.
+        \item Doblar el aspa A hacia adelante y el aspa B hacia atrás, a 90$^\circ$.
+      \end{enumerate}
+      \textbf{Medición}
+      \begin{enumerate}[resume]
+        \item Soltar con las aspas horizontales, sin impulso, desde 2.5\,m sobre la marca $\times$ del piso.
+        \item \textbf{3 lanzamientos}: anotar los tres tiempos y la distancia a la marca (deriva).
+        \item Si no gira, anotarlo igual: también es información.
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{El ciclo de cada equipo, en Google Colab}
+  \centering
+  \begin{tikzpicture}[
+      paso/.style={rounded corners=4pt, minimum height=1.2cm, text width=2.15cm, align=center,
+                    font=\scriptsize, text=white, inner sep=3pt},
+      fl/.style={-{Latex[length=2mm]}, line width=1.1pt, udeaInk!60}]
+    \node[paso, fill=udeaGreenMed] (p1) at (0,0) {\textbf{1. LHS}\\[1pt] definir rangos, programar el LHS y exportar};
+    \node[paso, fill=udeaGreen] (p2) at (2.75,0) {\textbf{2. Construir}\\[1pt] cortar, doblar, lanzar 3 veces};
+    \node[paso, fill=udeaTealDark] (p3) at (5.5,0) {\textbf{3. Registrar}\\[1pt] tiempos y derivas en el notebook};
+    \node[paso, fill=udeaTealMed] (p4) at (8.25,0) {\textbf{4. GP}\\[1pt] ajustar y ver $\mu$ y $\sigma$};
+    \node[paso, fill=udeaPurple] (p5) at (11.0,0) {\textbf{5. EI}\\[1pt] 2 diseños nuevos al CSV};
+    \foreach \a/\b in {p1/p2,p2/p3,p3/p4,p4/p5} \draw[fl] (\a) -- (\b);
+    \draw[fl] (p5.south) -- ++(0,-0.35) -| node[pos=0.25, below, font=\scriptsize\bfseries, text=udeaPurple]{repetir hasta 12 helicópteros (unas 4 rondas)} (p2.south);
+  \end{tikzpicture}
+  \vspace{6pt}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \setlist[itemize]{itemsep=1pt,topsep=1pt}
+      \textbf{El notebook} \texttt{taller\_helicopteros\_BO.ipynb}
+      \begin{itemize}
+        \item Corre en \textbf{Colab}: no hay que instalar nada.
+        \item Ustedes definen los \textbf{rangos}, programan el \textbf{hipercubo latino}, eligen el kernel y hacen los cálculos del GP paso a paso. El resto (CSV, plantillas y mapas) ya viene hecho.
+        \item Los archivos quedan en su \textbf{Google Drive}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \footnotesize
+      \setlist[itemize]{itemsep=1pt,topsep=1pt}
+      \textbf{Tiempos sugeridos} (unos 75 min)
+      \begin{itemize}
+        \item LHS y primeros 5 helicópteros: 25 min.
+        \item Rondas de BO (2 helicópteros cada una): 10 min cada una.
+        \item Confirmar el mejor diseño y comparar equipos: 10 min.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Lo que verán en su notebook \hfill\simulado}
+  \centering
+  \includegraphics[width=0.95\textwidth]{gen/notebook_ronda_simulado}\\[4pt]
+  \small En cada ronda: la media del GP, su incertidumbre, la función de adquisición y los
+  \textcolor{udeaRed}{diseños sugeridos} ($\times$). Al final se comparan los resultados de todos los equipos.
+  \fuente{Ejemplo ilustrativo con datos sintéticos. En el taller serán sus mediciones reales.}
+\end{frame}
+
+\begin{frame}{Para discutir al final}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      \begin{enumerate}
+        \item ¿El GP ``creyó'' lo mismo que su intuición? ¿Dónde se equivocó?
+        \item ¿Los equipos, con LHS distintos, llegaron al \textbf{mismo diseño}? ¿Cuántos helicópteros habrían necesitado con una rejilla?
+        \item ¿Qué tan grande fue el \textbf{ruido} entre lanzamientos? ¿Cómo lo estimó el GP ($\sigma_n$)?
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \small
+      \begin{enumerate}[resume]
+        \item ¿Qué tan correlacionados resultaron el tiempo y la deriva? (Miren $\mathbf{B}$.)
+        \item Si agregamos $b$ como tercera variable, ¿qué cambia en el LHS? ¿Y en la BO?
+        \item ¿En qué problema de su carrera o investigación usarían esto mañana?
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =======================================================================
+\lema{Ideas para llevar a casa}
+\section{Cierre}
+% =======================================================================
+
+\begin{frame}{Resumen}
+  \small
+  \renewcommand{\arraystretch}{1.45}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash\bfseries\color{udeaGreen}}p{3.3cm} >{\raggedright\arraybackslash}p{10.4cm}@{}}
+    Diseño de experimentos & Las primeras muestras deben \textbf{llenar el espacio}. El LHS (maximin) garantiza buenas proyecciones en cada variable. \\
+    Proceso Gaussiano & Una distribución sobre funciones: predice con \textbf{media e incertidumbre}. El kernel codifica lo que suponemos de $f$. \\
+    GP multisalida & $\operatorname{cov}(f_i,f_j)=B_{ij}k$: las salidas correlacionadas \textbf{comparten información}, lo que es clave para restricciones y multi-fidelidad. \\
+    Optimización Bayesiana & GP + función de adquisición = decidir \textbf{qué medir después}, equilibrando exploración y explotación. \\
+  \end{tabular}
+\end{frame}
+
+\begin{frame}{Para seguir aprendiendo}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \small
+      \textbf{Libros (gratuitos en línea)}
+      \begin{itemize}
+        \item Rasmussen \& Williams (2006). \emph{Gaussian Processes for Machine Learning}. \texttt{gaussianprocess.org/gpml}
+        \item Garnett (2023). \emph{Bayesian Optimization}. \texttt{bayesoptbook.com}
+      \end{itemize}
+      \textbf{Artículos}
+      \begin{itemize}
+        \item Shahriari et al. (2016). \emph{Proc. IEEE}.
+        \item Álvarez, Rosasco \& Lawrence (2012). Kernels for vector-valued functions.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \small
+      \textbf{Gaussian Process Summer School 2024} \\ \texttt{gpss.cc/gpss24/program}
+      \begin{itemize}
+        \item C.\,H. Ek: \emph{Introduction to Gaussian Processes}.
+        \item R. Wilkinson: \emph{A second introduction to GPs}.
+        \item A. Leroy: \emph{Multi-task Gaussian processes}.
+        \item H. Moss: \emph{Bayesian Optimization and Beyond}.
+      \end{itemize}
+      \textbf{Material del taller}: diapositivas, notebook de Colab, guía de la actividad y \texttt{gplib.py}.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[plain,noframenumbering]
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[white] (current page.north west) rectangle (current page.south east);
+  \fill[udeaGreen] (current page.south west) rectangle ($(current page.south east)+(0,1.1cm)$);
+  \fill[udeaTealMed] ($(current page.south west)+(0,1.1cm)$) rectangle ($(current page.south east)+(0,1.3cm)$);
+  \node at ($(current page.center)+(0,1.55cm)$) {\includegraphics[height=2.1cm]{logoUdeAIng.png}};
+  \node[align=center] at ($(current page.center)+(0,-0.6cm)$) {%
+    {\institucional\bfseries\fontsize{30}{34}\selectfont\color{udeaGreen} ¡Gracias!}\\[8pt]
+    {\sffamily\small\color{udeaInk} ¿Preguntas? \quad Ahora sí: \textbf{¡a construir helicópteros!} \faHelicopter}%
+  };
+  \node[anchor=west,align=left] at ($(current page.south west)+(1.0cm,0.55cm)$) {%
+    {\sffamily\scriptsize\color{white} Cristian Alfonso Jiménez Castaño, MSc \textbullet\ Hernán Felipe García Arias, PhD}\\[1pt]
+    {\sffamily\tiny\color{white!85!black} Facultad de Ingeniería \textbullet\ Universidad de Antioquia}};
+\end{tikzpicture}
+\end{frame}
+
+\end{document}

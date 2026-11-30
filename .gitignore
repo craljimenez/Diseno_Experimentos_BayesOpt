@@ -1,0 +1,36 @@
+# --- LaTeX: archivos auxiliares de compilación ---
+*.aux
+*.log
+*.out
+*.toc
+*.nav
+*.snm
+*.vrb
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.xdv
+
+# --- Python ---
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# --- Datos generados al usar la actividad (no se versionan) ---
+actividad/datos/
+actividad/plantillas/
+actividad/figs/
+experimentos_*.csv
+disenos_*_ronda_*.txt
+plantillas_*.pdf
+entregas/
+
+# --- Sistema / editores ---
+.DS_Store
+.vscode/
+.idea/
+.claude/
+
+# --- Material del facilitador (se conserva en local, no se publica) ---
+actividad/facilitador_comparar_equipos.ipynb
+codigo/construir_notebook_facilitador.py
