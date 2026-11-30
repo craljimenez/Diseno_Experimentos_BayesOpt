@@ -26,7 +26,8 @@ def _enlace_colab():
                               capture_output=True, text=True, check=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return None
-    m = re.search(r"github\.com[:/]([^/]+)/(.+?)(?:\.git)?$", url)
+    # admite github.com y alias de ~/.ssh/config como "github-usuario"
+    m = re.search(r"github[\w.\-]*[:/]([^/:]+)/(.+?)(?:\.git)?$", url)
     if not m:
         return None
     rama = rama if rama and rama != "HEAD" else "main"

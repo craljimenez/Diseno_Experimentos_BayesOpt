@@ -1,5 +1,7 @@
 # Taller: Optimización Bayesiana con Procesos Gaussianos
 
+[![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/craljimenez/Diseno_Experimentos_BayesOpt/blob/main/actividad/taller_helicopteros_BO.ipynb)
+
 Diseño de experimentos (hipercubo latino), Procesos Gaussianos, GPs multisalida y
 Optimización Bayesiana, con una actividad práctica: **optimizar helicópteros de papel**.
 
@@ -52,8 +54,9 @@ ilustran con un simulador sintético; no son datos reales.
 
 ## La actividad: cada equipo en Google Colab
 
-1. Compartir `actividad/taller_helicopteros_BO.ipynb` y `actividad/guia_actividad.pdf`.
+1. Compartir el enlace **[Abrir en Colab](https://colab.research.google.com/github/craljimenez/Diseno_Experimentos_BayesOpt/blob/main/actividad/taller_helicopteros_BO.ipynb)** y `actividad/guia_actividad.pdf`.
    Los participantes no instalan nada: el notebook usa solo paquetes que trae Colab.
+   En Colab: *Archivo → Guardar una copia en Drive* para trabajar sobre su propia copia.
 2. Cada equipo, con mediciones reales:
    - define su espacio de diseño (variables, rangos y alto del cuello);
    - programa su propia función de hipercubo latino (o usa una que recibe sus rangos), la ve

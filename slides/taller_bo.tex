@@ -786,17 +786,78 @@ X = qmc.scale(U, [5, 4], [12, 10])
   \end{columns}
 \end{frame}
 
+\begin{frame}{Formulación: un GP con valores vectoriales}
+  \footnotesize
+  Tenemos $P$ salidas (aquí $P=2$: tiempo y deriva), $\;\mathbf f(\x) = \big[f_1(\x),\dots,f_P(\x)\big]^\top$, con $\x\in\mathcal{X}\subset\mathbb{R}^d$.
+  \begin{block}{Definición}
+    \footnotesize
+    $\mathbf f\sim\GP(\mathbf m,\mathbf K)$ si para cualquier conjunto finito de pares (entrada, salida) los valores
+    $f_i(\x)$ son conjuntamente Gaussianos, con
+    \[
+      \mathbb E[f_i(\x)] = m_i(\x), \qquad
+      \big[\mathbf K(\x,\x')\big]_{ij} = \operatorname{cov}\!\big(f_i(\x),\, f_j(\x')\big),
+      \qquad \mathbf K:\mathcal X\times\mathcal X\to\mathbb R^{P\times P}.
+    \]
+  \end{block}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \footnotesize
+      \textbf{Vista equivalente.} Es un GP \emph{escalar} sobre entradas aumentadas $(\x, i)\in\mathcal X\times\{1,\dots,P\}$:
+      \[ k\big((\x,i),(\x',j)\big) = \big[\mathbf K(\x,\x')\big]_{ij}. \]
+      \vspace{-12pt}
+
+      Todo lo de la Parte 3 se aplica tal cual: el índice de salida es \textbf{una entrada más}.
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \footnotesize
+      \textbf{Validez.} $\mathbf K$ debe ser semidefinido positivo: para todo $n$, $\x_1,\dots,\x_n$ y $\mathbf c_1,\dots,\mathbf c_n\in\mathbb R^P$,
+      $\ \sum_{l,l'} \mathbf c_l^\top\,\mathbf K(\x_l,\x_{l'})\,\mathbf c_{l'} \ge 0$.\\[3pt]
+      \textbf{Observaciones}, con ruido propio de cada salida:
+      $\;y_i = f_i(\x) + \varepsilon_i,\ \ \varepsilon_i\sim\N(0,\sigma_i^2)$.
+    \end{column}
+  \end{columns}
+  \fuente{M.\,A. Álvarez, L. Rosasco, N.\,D. Lawrence (2012). Kernels for vector-valued functions: a review. \emph{Found. Trends Mach. Learn.} 4(3).}
+\end{frame}
+
 \begin{frame}{Modelo lineal de corregionalización (LMC)}
   \centering
   \animacion{lmc_latent}{1}{0.8\textwidth}\\[-2pt]
   \footnotesize
   \[
-    f_d(\x) = \sum_{q=1}^{Q} a_{d,q}\, u_q(\x), \qquad u_q\sim\GP(0,k_q)\ \text{independientes}
+    f_i(\x) = \sum_{q=1}^{Q} a_{iq}\, u_q(\x), \qquad u_q\sim\GP(0,k_q)\ \text{independientes}
     \quad\Rightarrow\quad
     \operatorname{cov}\!\big(f_i(\x), f_j(\x')\big) = \sum_q b^{q}_{ij}\, k_q(\x,\x')
   \]
-  \only<1>{\scriptsize Pocas funciones latentes ``compartidas''\dots}
+  \only<1>{\scriptsize Pocas funciones latentes ``compartidas'' ($i = 1,\dots,P$ salidas, $q = 1,\dots,Q$ latentes)\dots}
   \only<2>{\scriptsize \dots que se combinan de forma distinta en cada salida: \textbf{las salidas quedan correlacionadas}.}
+\end{frame}
+
+\begin{frame}{LMC: de dónde sale la covarianza}
+  \footnotesize
+  Cada salida es una combinación lineal de funciones latentes $u^{r}_{q}\sim\GP(0,k_q)$, todas independientes entre sí:
+  \[
+    f_i(\x) = \sum_{q=1}^{Q}\sum_{r=1}^{R_q} a^{r}_{iq}\, u^{r}_{q}(\x),
+    \qquad
+    \operatorname{cov}\!\big(u^{r}_{q}(\x),u^{r'}_{q'}(\x')\big) = \delta_{qq'}\,\delta_{rr'}\,k_q(\x,\x').
+  \]
+  Por bilinealidad de la covarianza, solo sobreviven los términos con $q=q'$ y $r=r'$:
+  \begin{align*}
+    \operatorname{cov}\!\big(f_i(\x),f_j(\x')\big)
+      &= \textstyle\sum_{q,r}\sum_{q',r'} a^{r}_{iq}\,a^{r'}_{jq'}\,\operatorname{cov}\!\big(u^{r}_{q}(\x),u^{r'}_{q'}(\x')\big)\\
+      &= \textstyle\sum_{q=1}^{Q}\big(\sum_{r=1}^{R_q} a^{r}_{iq}a^{r}_{jq}\big)\,k_q(\x,\x')
+       \;=\; \sum_{q} b^{q}_{ij}\,k_q(\x,\x')
+  \end{align*}
+  \vspace{-10pt}
+  \[
+    \boxed{\;\mathbf K(\x,\x') = \sum_{q=1}^{Q}\mathbf B_q\,k_q(\x,\x'),\qquad \mathbf B_q = \mathbf A_q\mathbf A_q^\top,\quad [\mathbf A_q]_{ir} = a^{r}_{iq}\;}
+  \]
+  \vspace{-4pt}
+  \setlist[itemize]{itemsep=1pt,topsep=0pt}
+  \begin{itemize}
+    \item $\mathbf B_q\in\mathbb R^{P\times P}$ (\textbf{matriz de corregionalización}) es semidefinida positiva y de rango $\le R_q$;
+          con $k_q$ válido, $\mathbf K$ es válido (sumas y productos de Kronecker de matrices SDP son SDP).
+    \item \textbf{Casos particulares}: $Q=1$, \textbf{ICM}; \ $R_q=1$, factores latentes (SLFM); \ $\mathbf B_q$ diagonales, GPs independientes.
+  \end{itemize}
 \end{frame}
 
 \begin{frame}{Caso particular: corregionalización intrínseca (ICM)}
@@ -813,15 +874,78 @@ X = qmc.scale(U, [5, 4], [12, 10])
       \]
       \vspace{-6pt}
       \begin{align*}
-        \K_{\text{conjunta}} &= \mathbf{B}\otimes\K\\
-        \mathbf{B} &= \mathbf{W}\mathbf{W}^\top + \operatorname{diag}(\bm\kappa)
+        \mathbf{B} &= \mathbf{W}\mathbf{W}^\top + \operatorname{diag}(\bm\kappa)\\
+        \K_{\text{conjunta}} &= \mathbf{B}\otimes\K \quad\text{(isotópico)}
       \end{align*}
-      \begin{itemize}
-        \item $\mathbf{B}$: matriz de \textbf{corregionalización}; se aprende maximizando la verosimilitud marginal.
+      \vspace{-6pt}
+      \begin{itemize}\footnotesize
+        \item $\mathbf W\in\mathbb R^{P\times R}$: parte \textbf{compartida}; $\bm\kappa\ge0$: parte \textbf{propia} de cada salida.
+        \item Correlación entre salidas: $\rho_{ij} = B_{ij}/\sqrt{B_{ii}B_{jj}}$.
       \end{itemize}
     \end{column}
   \end{columns}
   \fuente{M.\,A. Álvarez, L. Rosasco, N.\,D. Lawrence (2012). Kernels for vector-valued functions: a review. \emph{Found. Trends Mach. Learn.} \quad E. Bonilla, K. Chai, C. Williams (2007). Multi-task Gaussian process prediction. NeurIPS.}
+\end{frame}
+
+\begin{frame}{Datos, matriz conjunta y verosimilitud}
+  \footnotesize
+  \textbf{Datos heterotópicos}: la salida $i$ se observa en $X_i=\{\x_{i,1},\dots,\x_{i,N_i}\}$ con valores $\y_i\in\mathbb R^{N_i}$.
+  Apilamos $\y = [\y_1^\top,\dots,\y_P^\top]^\top\in\mathbb R^{N}$, con $N=\sum_i N_i$.
+  \vspace{-4pt}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.6\textwidth}
+      \[
+        \K = \begin{bmatrix} \K_{11} & \cdots & \K_{1P}\\ \vdots & \ddots & \vdots\\ \K_{P1} & \cdots & \K_{PP}\end{bmatrix},
+        \qquad
+        \K_{ij} = \sum_{q} b^{q}_{ij}\,k_q(X_i,X_j)\in\mathbb R^{N_i\times N_j}
+      \]
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \vspace{-6pt}
+      \begin{align*}
+        \bm\Sigma &= \operatorname{blkdiag}\big(\sigma_1^2\mathbf I,\dots,\sigma_P^2\mathbf I\big)\\
+        \mathbf m &= \big[m_1\mathbf 1^\top,\dots,m_P\mathbf 1^\top\big]^\top
+      \end{align*}
+    \end{column}
+  \end{columns}
+  \vspace{2pt}
+  \begin{block}{Modelo para los datos}
+    \footnotesize
+    \vspace{-8pt}
+    \begin{align*}
+      \y &\sim \N\big(\mathbf m,\ \K + \bm\Sigma\big)\\
+      \log p(\y\mid\bm\theta) &= -\tfrac12(\y-\mathbf m)^\top(\K+\bm\Sigma)^{-1}(\y-\mathbf m) - \tfrac12\log\lvert\K+\bm\Sigma\rvert - \tfrac N2\log 2\pi
+    \end{align*}
+  \end{block}
+  \textbf{Caso isotópico} (todas las salidas en los mismos $n$ puntos $X$):
+  $\ \K = \sum_q \mathbf B_q\otimes k_q(X,X)$, \ $\bm\Sigma = \operatorname{diag}(\sigma_1^2,\dots,\sigma_P^2)\otimes\mathbf I_n$.
+  En la actividad, tiempo y deriva se miden en el mismo helicóptero: isotópico, con $N = 2n$.
+\end{frame}
+
+
+\begin{frame}{Predicción para cada salida}
+  \footnotesize
+  Para la salida $i$ en un punto nuevo $\x_*$, el vector de covarianzas con \textbf{todos} los datos (de todas las salidas) es
+  \[
+    \mathbf k_{*i} = \Big[\ \textstyle\sum_q b^{q}_{i1}\,k_q(\x_*,X_1)\ ,\ \dots\ ,\ \sum_q b^{q}_{iP}\,k_q(\x_*,X_P)\ \Big]^\top\in\mathbb R^{N}.
+  \]
+  \vspace{-8pt}
+  \begin{block}{Posterior (condicionar la Gaussiana conjunta)}
+    \footnotesize
+    \vspace{-6pt}
+    \begin{align*}
+      \mu_i(\x_*) &= m_i + \mathbf k_{*i}^\top(\K+\bm\Sigma)^{-1}(\y-\mathbf m)
+      & \sigma_i^2(\x_*) &= \textstyle\sum_q b^{q}_{ii}\,k_q(\x_*,\x_*) - \mathbf k_{*i}^\top(\K+\bm\Sigma)^{-1}\mathbf k_{*i}\\
+      \operatorname{cov}\!\big(f_i(\x_*),f_j(\x_*)\mid\mathcal D\big) &= \textstyle\sum_q b^{q}_{ij}\,k_q(\x_*,\x_*) - \mathbf k_{*i}^\top(\K+\bm\Sigma)^{-1}\mathbf k_{*j} \hspace{-12em}
+    \end{align*}
+  \end{block}
+  \setlist[itemize]{itemsep=1pt,topsep=1pt}
+  \begin{itemize}
+    \item Con $P=1$ se recuperan \textbf{exactamente} las fórmulas de la Parte 3.
+    \item En el ICM, el bloque $j$ de $\mathbf k_{*i}$ es $B_{ij}\,k(\x_*,X_j)$: los datos de la salida $j$ pesan según
+          $\rho_{ij} = B_{ij}/\sqrt{B_{ii}B_{jj}}$. Si $\rho_{ij}\approx 0$, la salida $j$ no ayuda; si $\lvert\rho_{ij}\rvert\approx 1$,
+          informa casi como si fueran datos de la salida $i$.
+  \end{itemize}
 \end{frame}
 
 \begin{frame}{Transferir información entre salidas}
@@ -831,6 +955,108 @@ X = qmc.scale(U, [5, 4], [12, 10])
   \only<1>{La deriva solo se midió en la mitad izquierda (datos \textbf{heterotópicos}).}
   \only<2>{Con GPs \textbf{independientes}, la salida 2 no sabe qué pasa a la derecha y vuelve a su media.}
   \only<3>{El \textbf{ICM} aprende que las salidas están correlacionadas y \textbf{predice la caída} de la salida 2 sin haberla medido allí.}
+\end{frame}
+
+\begin{frame}{Hiperparámetros: parametrización y gradiente}
+  \footnotesize
+  $\bm\theta = \{\bm\ell_q,\ \mathbf A_q\ (\text{o } \mathbf W),\ \bm\kappa,\ \sigma_i,\ m_i\}$ se eligen maximizando $\log p(\y\mid\bm\theta)$, igual que en la Parte 3.
+  \begin{block}{Parametrización sin restricciones (ICM, $\ \mathbf B = \mathbf W\mathbf W^\top + \operatorname{diag}(\bm\kappa)$)}
+    \footnotesize
+    $\mathbf W\in\mathbb R^{P\times R}$ libre; \quad $\kappa_i = e^{\eta_i}$, \quad $\sigma_i = e^{s_i}$, \quad $\ell = e^{\lambda}$.
+    \quad Así $\mathbf B\succeq 0$ y $\K+\bm\Sigma\succ0$ \textbf{siempre}: el optimizador no puede salirse del espacio válido.
+  \end{block}
+  \textbf{Gradiente.} Con $\bm\alpha = (\K+\bm\Sigma)^{-1}(\y-\mathbf m)$:
+  \[
+    \frac{\partial\log p}{\partial\theta} = \tfrac12\operatorname{tr}\!\Big[\big(\bm\alpha\bm\alpha^\top - (\K+\bm\Sigma)^{-1}\big)\frac{\partial(\K+\bm\Sigma)}{\partial\theta}\Big],
+    \qquad
+    \frac{\partial\log p}{\partial m_i} = \mathbf 1_i^\top\bm\alpha,
+  \]
+  donde $\mathbf 1_i\in\mathbb R^N$ vale 1 en las filas de la salida $i$ y 0 en las demás.
+  Para los parámetros en escala logarítmica se usa la regla de la cadena: $\partial/\partial\eta_i = \kappa_i\,\partial/\partial\kappa_i$.
+  \vspace{4pt}
+
+  \textbf{En la práctica}: L-BFGS con el gradiente analítico (o diferencias finitas si $N$ es pequeño, como en el notebook).
+\end{frame}
+
+
+\begin{frame}{Hiperparámetros: derivadas y precauciones}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \footnotesize
+      \textbf{Derivadas por bloques} (ICM, $\K_{ij} = B_{ij}\,k(X_i,X_j)$):
+      \begin{align*}
+        \frac{\partial \K_{ij}}{\partial W_{pr}} &= \big(\delta_{ip}W_{jr} + \delta_{jp}W_{ir}\big)\,k(X_i,X_j)\\
+        \frac{\partial \K_{ij}}{\partial \kappa_{p}} &= \delta_{ip}\,\delta_{jp}\,k(X_i,X_j)\\
+        \frac{\partial \K_{ij}}{\partial \ell} &= B_{ij}\,\frac{\partial k(X_i,X_j)}{\partial \ell}\\
+        \frac{\partial\bm\Sigma}{\partial\sigma_p^2} &= \operatorname{blkdiag}\big(\mathbf 0,\dots,\mathbf I_{N_p},\dots,\mathbf 0\big)
+      \end{align*}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \footnotesize
+      \textbf{Precauciones}
+      \begin{itemize}
+        \item $\mathbf W$ \textbf{no es identificable}: $\mathbf W$ y $\mathbf W\mathbf O$, con $\mathbf O$ ortogonal, dan la misma $\mathbf B$. No afecta las predicciones, pero crea muchos óptimos: usar \textbf{varios reinicios}.
+        \item \textbf{Estandarizar} cada salida: segundos y centímetros tienen escalas muy distintas.
+        \item Con pocos datos, $\mathbf B$ queda mal determinada: acotar $\bm\kappa$ y $\sigma_i$, o ponerles un prior.
+        \item Rango $R$: empezar con $R=1$ (una sola fuente compartida) y subirlo solo si la verosimilitud mejora claramente.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Para implementarlo: el algoritmo (ICM)}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.6\textwidth}
+      \begin{block}{GP multisalida, paso a paso}
+        \footnotesize
+        \setlist[enumerate]{itemsep=2pt,topsep=1pt}
+        \begin{enumerate}
+          \item Datos en \textbf{formato largo}: $X\in\mathbb R^{N\times d}$, índice de salida $\mathbf t\in\{1,\dots,P\}^N$, $\y\in\mathbb R^N$.
+          \item Estandarizar cada salida.
+          \item $\mathbf B = \mathbf W\mathbf W^\top + \operatorname{diag}(\bm\kappa)$ \ y \
+                $\K = \mathbf B[\mathbf t,\mathbf t]\odot k(X,X)$.
+          \item $\K_y = \K + \operatorname{diag}(\sigma^2_{\mathbf t})$, \quad $\mathbf L = \operatorname{chol}(\K_y)$,\\
+                $\bm\alpha = \mathbf L^\top\backslash\big(\mathbf L\backslash(\y-\mathbf m_{\mathbf t})\big)$.
+          \item $\log p = -\tfrac12(\y-\mathbf m_{\mathbf t})^\top\bm\alpha - \sum_l\log L_{ll} - \tfrac N2\log2\pi$;
+                maximizar con L-BFGS y varios reinicios.
+          \item Predecir: $\mathbf k_{*i} = \mathbf B[i,\mathbf t]\odot k(\x_*,X)$, \ $\mathbf v = \mathbf L\backslash\mathbf k_{*i}$,\\
+                $\mu_i = m_i + \mathbf k_{*i}^\top\bm\alpha$, \quad $\sigma_i^2 = B_{ii}\,k(\x_*,\x_*) - \mathbf v^\top\mathbf v$.
+        \end{enumerate}
+      \end{block}
+    \end{column}
+    \begin{column}{0.37\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item $\odot$ es el producto elemento a elemento, y $\mathbf B[\mathbf t,\mathbf t]$ la matriz $N\times N$ con entradas $B_{t_l t_{l'}}$.
+        \item El paso 3 arma la matriz de bloques de la lámina de datos \textbf{sin} ordenar las filas por salida.
+        \item Para el LMC: $\K = \sum_q \mathbf B_q[\mathbf t,\mathbf t]\odot k_q(X,X)$.
+        \item En el notebook (sección 7) es la clase \texttt{ICM}: unas 40 líneas de numpy.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+
+\begin{frame}{Para implementarlo: costo y atajo de Kronecker}
+  \footnotesize
+  \textbf{Costo general}: la factorización de Cholesky de $\K_y\in\mathbb R^{N\times N}$, $\ \mathcal O(N^3)$ con $N = \sum_i N_i$.
+  Con $P$ salidas en los mismos $n$ puntos, $N = Pn$: el costo crece como $P^3 n^3$.
+  \begin{block}{Atajo de Kronecker (isotópico, ICM y ruido común $\sigma^2$)}
+    \footnotesize
+    Con las descomposiciones $\ \mathbf B = \mathbf U_B\bm\Lambda_B\mathbf U_B^\top\ $ y $\ \K_x = k(X,X) = \mathbf U_x\bm\Lambda_x\mathbf U_x^\top$,
+    y usando $(\mathbf A\otimes\mathbf C)(\mathbf D\otimes\mathbf E) = \mathbf A\mathbf D\otimes\mathbf C\mathbf E$:
+    \[
+      (\mathbf B\otimes\K_x + \sigma^2\mathbf I)^{-1} = (\mathbf U_B\otimes\mathbf U_x)\,\big(\bm\Lambda_B\otimes\bm\Lambda_x + \sigma^2\mathbf I\big)^{-1}\,(\mathbf U_B\otimes\mathbf U_x)^\top
+    \]
+    \[
+      \log\big\lvert\mathbf B\otimes\K_x + \sigma^2\mathbf I\big\rvert = \sum_{a=1}^{P}\sum_{b=1}^{n}\log\big(\lambda^{B}_a\,\lambda^{x}_b + \sigma^2\big)
+    \]
+    La matriz del medio es diagonal. Costo: $\mathcal O(P^3 + n^3)$ en lugar de $\mathcal O(P^3n^3)$.
+  \end{block}
+  \begin{itemize}
+    \item Con ruido distinto por salida ($\sigma_i^2$) el atajo exacto se pierde: Cholesky o gradiente conjugado. Para muchos datos: puntos inductores.
+  \end{itemize}
+  \fuente{E. Bonilla, K. Chai, C. Williams (2007). Multi-task GP prediction. NeurIPS. \quad Y. Saatçi (2012). Scalable inference for structured GP models. PhD thesis.}
 \end{frame}
 
 % =======================================================================
